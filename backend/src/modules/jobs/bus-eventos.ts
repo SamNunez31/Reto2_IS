@@ -1,6 +1,19 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import * as amqp from 'amqplib';
 import { logJson } from '../../common/logging/log-json';
+import {
+  CONSUMIDORES,
+  ESPERA_REINTENTO_MS,
+  EXCHANGE_DLX,
+  EXCHANGE_EVENTOS,
+  MAX_INTENTOS,
+  PREFETCH,
+  claveMuerta,
+  claveReintento,
+  cola,
+  colaMuerta,
+  colaReintento,
+} from './topologia-eventos';
 
 /** Evento de negocio tal como sale de evento_outbox. */
 export interface EventoNegocio {
@@ -15,97 +28,225 @@ export interface EventoNegocio {
 
 export type Consumidor = (evento: EventoNegocio) => void | Promise<void>;
 
+/** Solo para pruebas automáticas: el bus entrega en el mismo proceso, sin RabbitMQ. */
+export function busEnMemoria(): boolean {
+  return (process.env.BUS_MODO ?? '').trim().toLowerCase() === 'memoria';
+}
+
 /**
- * Bus de eventos con RabbitMQ (exchange `posada.eventos`, tipo topic).
- * - Si AMQP_URL está definida: cada evento del outbox se publica en RabbitMQ (mensaje persistente)
- *   y cada consumidor lee de su propia cola durable, con ack manual.
- * - Si AMQP_URL no está definida (o RabbitMQ no responde al arrancar): funciona EN MEMORIA como antes,
- *   así el sistema no deja de operar. Los productores solo escriben en el outbox y no cambian.
+ * ¿Este proceso debe hablar con RabbitMQ? Los jobs (y por tanto la publicación) corren solo en el monolito
+ * o en el servicio `integration`; los otros servicios no publican y no necesitan conexión.
+ * El worker de eventos fuerza la conexión con BUS_FORZAR_CONEXION=1.
+ */
+function debeConectar(): boolean {
+  if (process.env.BUS_FORZAR_CONEXION === '1') return true;
+  const rol = (process.env.SERVICE_ROLE ?? '').trim().toLowerCase();
+  return rol === '' || rol === 'all' || rol === 'integration';
+}
+
+/**
+ * Bus de eventos sobre RabbitMQ (exchange `posada.eventos`, tipo topic). RabbitMQ es OBLIGATORIO:
+ * - Sin AMQP_URL (o si el broker no responde al arrancar) el proceso NO arranca. No hay degradación silenciosa.
+ * - Publica con confirmación del broker (confirm channel): el evento se da por publicado solo cuando RabbitMQ lo aceptó.
+ * - Si la conexión se cae después, amqplib reconecta solo y se vuelve a declarar la topología y los consumidores.
+ * - Cada consumidor lee de su propia cola durable con ack manual, hasta MAX_INTENTOS reintentos con espera
+ *   (cola .retry con TTL) y, si sigue fallando, el mensaje va a su DLQ (cola .dlq) para revisarlo.
+ * La excepción es BUS_MODO=memoria, pensada solo para pruebas automáticas.
  */
 @Injectable()
 export class BusEventos implements OnModuleInit, OnModuleDestroy {
-  private static readonly EXCHANGE = 'posada.eventos';
-  private readonly consumidores: { nombre: string; fn: Consumidor }[] = [];
-  private ch?: amqp.Channel;
-  private cerrar?: () => Promise<void>;
+  private readonly consumidores = new Map<string, Consumidor>();
+  private conexion?: amqp.RecoveringChannelModel;
+  private pub?: amqp.ConfirmChannel;
+  private con?: amqp.Channel;
 
   async onModuleInit(): Promise<void> {
-    const url = process.env.AMQP_URL;
-    if (!url) {
-      logJson('info', 'bus_eventos_memoria', { motivo: 'AMQP_URL vacío' });
+    if (busEnMemoria()) {
+      logJson('warn', 'bus_eventos_memoria', { motivo: 'BUS_MODO=memoria (solo pruebas automáticas)' });
       return;
     }
-    try {
-      const conn = await amqp.connect(url);
-      this.cerrar = () => conn.close();
-      this.ch = await conn.createChannel();
-      await this.ch.assertExchange(BusEventos.EXCHANGE, 'topic', { durable: true });
-      for (const c of this.consumidores) await this.enlazar(c.nombre, c.fn);
-      logJson('info', 'bus_eventos_rabbitmq', { exchange: BusEventos.EXCHANGE, colas: this.consumidores.map((c) => c.nombre) });
-    } catch (err) {
-      this.ch = undefined;
-      logJson('warn', 'bus_eventos_rabbitmq_no_disponible', { error: (err as Error).message });
+    if (!debeConectar()) {
+      logJson('info', 'bus_eventos_sin_conexion', { motivo: 'este servicio no publica ni consume eventos' });
+      return;
     }
+    const url = (process.env.AMQP_URL ?? '').trim();
+    if (!url) {
+      throw new Error(
+        'AMQP_URL es obligatoria: el bus de eventos usa RabbitMQ. Defínela en .env (local: amqp://guest:guest@localhost:5672). ' +
+          'Solo las pruebas automáticas pueden usar BUS_MODO=memoria.',
+      );
+    }
+    const conexion = await amqp.connect(url, {
+      recovery: {
+        initialMaxRetries: 3, // al arrancar, falla rápido si el broker no responde
+        setup: (modelo: amqp.ChannelModel) => this.armar(modelo), // tras cada (re)conexión
+      },
+    });
+    conexion.on('disconnect', (err) => logJson('warn', 'bus_desconectado', { error: err?.message }));
+    conexion.on('reconnect-scheduled', (i) => logJson('warn', 'bus_reconectando', { intento: i.attempt, espera_ms: i.delay }));
+    conexion.on('error', (err) => logJson('error', 'bus_error', { error: err?.message }));
+    this.conexion = conexion;
   }
 
   async onModuleDestroy(): Promise<void> {
-    try { await this.cerrar?.(); } catch { /* ya cerrado */ }
+    try {
+      await this.conexion?.close();
+    } catch {
+      /* ya cerrada */
+    }
   }
 
-  /** Registra un consumidor. `nombre` identifica su cola en RabbitMQ (una cola por consumidor). */
-  suscribir(c: Consumidor, nombre = `consumidor-${this.consumidores.length + 1}`): void {
-    this.consumidores.push({ nombre, fn: c });
-    if (this.ch) void this.enlazar(nombre, c);
+  /** Registra un consumidor. `nombre` debe existir en CONSUMIDORES: define su cola y sus claves de enrutamiento. */
+  suscribir(c: Consumidor, nombre: string): void {
+    if (!CONSUMIDORES.some((d) => d.nombre === nombre)) {
+      throw new Error(`Consumidor "${nombre}" no definido en topologia-eventos.ts`);
+    }
+    this.consumidores.set(nombre, c);
+    if (this.con) void this.enlazar(nombre, c, this.con); // ya conectado: se engancha de inmediato
   }
 
+  /**
+   * Publica un evento y espera la confirmación del broker. Si RabbitMQ no confirma, lanza el error:
+   * el job de outbox no marca el evento como publicado y lo reintenta en la siguiente corrida.
+   */
   async publicar(evento: EventoNegocio): Promise<void> {
-    if (this.ch) {
-      // Si falla, el error sube al job y el evento sigue sin marcar como publicado en el outbox.
-      this.ch.publish(BusEventos.EXCHANGE, evento.tipo, Buffer.from(JSON.stringify(evento)), {
-        persistent: true,
-        messageId: String(evento.id),
-        correlationId: evento.correlacion_id,
-        contentType: 'application/json',
-      });
+    if (busEnMemoria()) {
+      for (const fn of this.consumidores.values()) await fn(evento);
       return;
     }
-    for (const c of this.consumidores) await c.fn(evento);
-  }
-
-  private async enlazar(nombre: string, fn: Consumidor): Promise<void> {
-    const ch = this.ch!;
-    const cola = `posada.${nombre}`;
-    await ch.assertQueue(cola, { durable: true });
-    await ch.bindQueue(cola, BusEventos.EXCHANGE, '#');
-    await ch.consume(cola, async (m) => {
-      if (!m) return;
-      try {
-        const e = JSON.parse(m.content.toString()) as EventoNegocio;
-        await fn(e);
-        ch.ack(m);
-      } catch (err) {
-        logJson('error', 'bus_consumidor_error', { cola, error: (err as Error).message });
-        ch.nack(m, false, !m.fields.redelivered); // un solo reintento; luego se descarta
-      }
+    const canal = this.pub;
+    if (!canal) throw new Error('RabbitMQ no disponible: el evento sigue pendiente en el outbox');
+    await new Promise<void>((resolver, rechazar) => {
+      canal.publish(
+        EXCHANGE_EVENTOS,
+        evento.tipo,
+        Buffer.from(JSON.stringify(evento)),
+        {
+          persistent: true,
+          messageId: String(evento.id),
+          correlationId: evento.correlacion_id,
+          type: evento.tipo,
+          contentType: 'application/json',
+          timestamp: Date.now(),
+        },
+        (err) => (err ? rechazar(err instanceof Error ? err : new Error(String(err))) : resolver()),
+      );
     });
   }
-}
 
-/** Consumidor de auditoría idempotente: procesa cada evento una sola vez aunque se reentregue. */
-@Injectable()
-export class AuditoriaConsumidor {
-  private readonly vistos = new Set<number>();
-  private static readonly MAX = 10_000;
-
-  constructor(bus: BusEventos) {
-    bus.suscribir((e) => this.manejar(e), 'auditoria');
+  /** Se ejecuta tras cada conexión: crea los canales, declara la topología y engancha los consumidores. */
+  private async armar(modelo: amqp.ChannelModel): Promise<void> {
+    const pub = await modelo.createConfirmChannel();
+    const con = await modelo.createChannel();
+    await con.prefetch(PREFETCH);
+    await this.declararTopologia(pub);
+    this.pub = pub;
+    this.con = con;
+    for (const [nombre, fn] of this.consumidores) await this.enlazar(nombre, fn, con);
+    logJson('info', 'bus_eventos_rabbitmq', {
+      exchange: EXCHANGE_EVENTOS,
+      colas: CONSUMIDORES.map((c) => cola(c.nombre)),
+      consumiendo: [...this.consumidores.keys()],
+    });
   }
 
-  manejar(e: EventoNegocio): void {
-    if (this.vistos.has(e.id)) return; // entrega duplicada: se ignora
-    if (this.vistos.size >= AuditoriaConsumidor.MAX) this.vistos.clear();
-    this.vistos.add(e.id);
-    // Solo identificadores: el payload puede tener datos personales
-    logJson('info', 'auditoria_evento', { evento_id: e.id, tipo: e.tipo, agregado: e.agregado, correlacion_id: e.correlacion_id });
+  /** Ambos lados declaran lo mismo (idempotente): un evento nunca se pierde por una cola no declarada. */
+  private async declararTopologia(canal: amqp.Channel): Promise<void> {
+    await canal.assertExchange(EXCHANGE_EVENTOS, 'topic', { durable: true });
+    await canal.assertExchange(EXCHANGE_DLX, 'direct', { durable: true });
+    for (const c of CONSUMIDORES) {
+      // Cola principal: lo que se rechaza sin reencolar (mensaje ilegible o intentos agotados) va a la DLQ
+      await canal.assertQueue(cola(c.nombre), {
+        durable: true,
+        arguments: { 'x-dead-letter-exchange': EXCHANGE_DLX, 'x-dead-letter-routing-key': claveMuerta(c.nombre) },
+      });
+      // Cola de reintento: el mensaje espera aquí y al vencer el TTL vuelve a la cola principal
+      await canal.assertQueue(colaReintento(c.nombre), {
+        durable: true,
+        arguments: {
+          'x-message-ttl': ESPERA_REINTENTO_MS,
+          'x-dead-letter-exchange': '',
+          'x-dead-letter-routing-key': cola(c.nombre),
+        },
+      });
+      await canal.assertQueue(colaMuerta(c.nombre), { durable: true });
+      await canal.bindQueue(colaReintento(c.nombre), EXCHANGE_DLX, claveReintento(c.nombre));
+      await canal.bindQueue(colaMuerta(c.nombre), EXCHANGE_DLX, claveMuerta(c.nombre));
+      for (const clave of c.claves) await canal.bindQueue(cola(c.nombre), EXCHANGE_EVENTOS, clave);
+    }
+  }
+
+  private async enlazar(nombre: string, fn: Consumidor, canal: amqp.Channel): Promise<void> {
+    await canal.consume(
+      cola(nombre),
+      (m) => {
+        if (m) void this.procesar(nombre, fn, m, canal);
+      },
+      { noAck: false },
+    );
+  }
+
+  private async procesar(nombre: string, fn: Consumidor, m: amqp.ConsumeMessage, canal: amqp.Channel): Promise<void> {
+    let evento: EventoNegocio;
+    try {
+      evento = JSON.parse(m.content.toString()) as EventoNegocio;
+    } catch (err) {
+      // Mensaje ilegible: reintentar no lo arregla, va directo a la DLQ
+      logJson('error', 'bus_mensaje_ilegible', { cola: cola(nombre), error: (err as Error).message });
+      this.seguro(() => canal.nack(m, false, false));
+      return;
+    }
+    try {
+      await fn(evento);
+      this.seguro(() => canal.ack(m));
+    } catch (err) {
+      await this.fallo(nombre, m, canal, err as Error);
+    }
+  }
+
+  /** Reintenta con espera (cola .retry) hasta MAX_INTENTOS; después el mensaje va a la DLQ. */
+  private async fallo(nombre: string, m: amqp.ConsumeMessage, canal: amqp.Channel, err: Error): Promise<void> {
+    const intentos = Number(m.properties.headers?.['x-intentos'] ?? 0) + 1;
+    const base = { cola: cola(nombre), intento: intentos, de: MAX_INTENTOS, mensaje_id: m.properties.messageId, error: err.message };
+    if (intentos >= MAX_INTENTOS) {
+      logJson('error', 'bus_mensaje_a_dlq', { ...base, dlq: colaMuerta(nombre) });
+      this.seguro(() => canal.nack(m, false, false)); // dead-letter → q.posada.<c>.dlq
+      return;
+    }
+    try {
+      await this.publicarConConfirmacion(EXCHANGE_DLX, claveReintento(nombre), m.content, {
+        persistent: true,
+        messageId: m.properties.messageId,
+        correlationId: m.properties.correlationId,
+        type: m.properties.type,
+        contentType: m.properties.contentType,
+        headers: { 'x-intentos': intentos },
+      });
+      logJson('warn', 'bus_reintento_programado', { ...base, espera_ms: ESPERA_REINTENTO_MS });
+      this.seguro(() => canal.ack(m)); // la copia ya está en la cola de reintento
+    } catch (e) {
+      // No se pudo programar el reintento: se devuelve a la cola para no perder el mensaje
+      logJson('error', 'bus_reintento_fallido', { ...base, error: (e as Error).message });
+      this.seguro(() => canal.nack(m, false, true));
+    }
+  }
+
+  private publicarConConfirmacion(exchange: string, clave: string, contenido: Buffer, opciones: amqp.Options.Publish): Promise<void> {
+    const canal = this.pub;
+    if (!canal) return Promise.reject(new Error('canal de publicación no disponible'));
+    return new Promise<void>((resolver, rechazar) => {
+      canal.publish(exchange, clave, contenido, opciones, (err) =>
+        err ? rechazar(err instanceof Error ? err : new Error(String(err))) : resolver(),
+      );
+    });
+  }
+
+  /** Si el canal ya se cerró (reconexión), RabbitMQ reentrega el mensaje: no hay nada más que hacer. */
+  private seguro(accion: () => void): void {
+    try {
+      accion();
+    } catch (err) {
+      logJson('warn', 'bus_canal_cerrado', { error: (err as Error).message });
+    }
   }
 }

@@ -111,7 +111,8 @@ export class JobsService {
          FROM evento_outbox WHERE publicado_en IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`,
     );
     if (!eventos.length) return 0;
-    for (const e of eventos) await this.bus.publicar(e);
+    // Confirmación del broker por evento; si alguno falla, lanza y el outbox queda pendiente (no se marca publicado_en)
+    await Promise.all(eventos.map((e) => this.bus.publicar(e)));
     await q(`UPDATE evento_outbox SET publicado_en = now() WHERE id = ANY($1::bigint[])`, [eventos.map((e) => e.id)]);
     return eventos.length;
   }
