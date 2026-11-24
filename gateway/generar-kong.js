@@ -16,7 +16,7 @@ const ts = require(require.resolve('typescript', { paths: [path.join(__dirname, 
 
 const SALIDA = path.join(__dirname, 'kong.tmpl.yml');
 const fuente = fs.readFileSync(path.join(__dirname, '../backend/src/common/middleware/rol-servicio.ts'), 'utf8')
-  .replace(/import .*problem.*\n/, '').replace(/import .*express.*\n/, '');
+  .replace(/import .*problem.*\r?\n/, '').replace(/import .*express.*\r?\n/, '');
 const js = ts.transpileModule(fuente, { compilerOptions: { module: 'commonjs', target: 'es2020' } }).outputText;
 const m = { exports: {} };
 new Function('module', 'exports', 'require', js)(m, m.exports, require);
@@ -116,7 +116,7 @@ w('');
 
 const salida = L.join('\n');
 if (process.argv.includes('--check')) {
-  const actual = fs.existsSync(SALIDA) ? fs.readFileSync(SALIDA, 'utf8') : '';
+  const actual = fs.existsSync(SALIDA) ? fs.readFileSync(SALIDA, 'utf8').replace(/\r\n/g, '\n') : '';
   if (actual !== salida) { console.error('gateway/kong.tmpl.yml está desactualizado: ejecuta node gateway/generar-kong.js'); process.exit(1); }
   console.log('gateway/kong.tmpl.yml al día');
 } else {

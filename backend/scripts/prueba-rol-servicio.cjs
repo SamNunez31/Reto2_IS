@@ -1,7 +1,7 @@
 // Prueba pura del reparto de rutas por servicio (sin base de datos). Uso: node scripts/prueba-rol-servicio.cjs
 const ts = require('typescript'), fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '../src/common/middleware/rol-servicio.ts'), 'utf8')
-  .replace(/import .*problem.*\n/, '').replace(/import .*express.*\n/, '');
+  .replace(/import .*problem.*\r?\n/, '').replace(/import .*express.*\r?\n/, '');
 const js = ts.transpileModule(src, { compilerOptions: { module: 'commonjs', target: 'es2020' } }).outputText;
 const m = { exports: {} }; new Function('module', 'exports', 'require', js)(m, m.exports, require);
 const { atiende, servicioDeRuta } = m.exports;
