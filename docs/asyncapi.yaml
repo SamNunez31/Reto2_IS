@@ -1,0 +1,38 @@
+asyncapi: 2.6.0
+info:
+  title: Eventos de dominio Posada EC
+  version: 1.0.0
+  description: Eventos publicados vía patrón outbox en RabbitMQ. La routing key es el tipo de evento.
+servers:
+  rabbitmq:
+    url: '{host}:5672'
+    protocol: amqp
+    variables:
+      host: { default: localhost }
+defaultContentType: application/json
+channels:
+  ReservaCreada: { subscribe: { message: { $ref: '#/components/messages/Evento' } } }
+  ReservaConfirmada: { subscribe: { message: { $ref: '#/components/messages/Evento' } } }
+  ReservaCancelada: { subscribe: { message: { $ref: '#/components/messages/Evento' } } }
+  ReservaRechazada: { subscribe: { message: { $ref: '#/components/messages/Evento' } } }
+  ReservaExpirada: { subscribe: { message: { $ref: '#/components/messages/Evento' } } }
+  EstanciaCompletada: { subscribe: { message: { $ref: '#/components/messages/Evento' } } }
+components:
+  messages:
+    Evento:
+      headers:
+        type: object
+        properties:
+          messageId: { type: string, description: id del evento en evento_outbox }
+          correlationId: { type: string, description: correlación de la petición original }
+      payload:
+        type: object
+        required: [id, tipo, agregado, agregado_id, correlacion_id, payload, created_at]
+        properties:
+          id: { type: integer }
+          tipo: { type: string }
+          agregado: { type: string }
+          agregado_id: { type: string }
+          correlacion_id: { type: string }
+          payload: { type: object }
+          created_at: { type: string, format: date-time }

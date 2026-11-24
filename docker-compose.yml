@@ -23,6 +23,7 @@ services:
       - ./database/datos_catalogo_extra.sql:/docker-entrypoint-initdb.d/05_datos_catalogo_extra.sql:ro
       - ./database/05_v2_checkin.sql:/docker-entrypoint-initdb.d/06_v2_checkin.sql:ro
       - ./database/06_v2_clientes_checkin.sql:/docker-entrypoint-initdb.d/07_v2_clientes_checkin.sql:ro
+      - ./database/10_evento_procesado.sql:/docker-entrypoint-initdb.d/08_evento_procesado.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres -d posada_reto2']
       interval: 5s
@@ -30,7 +31,7 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # Bus de eventos (opcional): panel en http://localhost:15672 (guest/guest). Usar con AMQP_URL=amqp://guest:guest@localhost:5672
+  # Bus de eventos (OBLIGATORIO): panel en http://localhost:15672 (guest/guest). Usar con AMQP_URL=amqp://guest:guest@localhost:5672
   rabbitmq:
     image: rabbitmq:3-management
     container_name: posada_reto2_rabbit
