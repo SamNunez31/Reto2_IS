@@ -12,6 +12,8 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "worker:eventos": "ts-node src/worker-eventos.ts",
+    "start:worker": "node dist/worker-eventos",
     "lint": "eslint \"src/**/*.ts\"",
     "docs:openapi": "nest build && node dist/scripts/generar-openapi.js",
     "contract:check": "node scripts/contract-check.js",
