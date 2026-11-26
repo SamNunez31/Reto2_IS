@@ -57,7 +57,7 @@ flowchart LR
     C --> S[Servicios]
     S --> DB[(DbService<br/>SQL parametrizado)]
     J[Jobs @nestjs/schedule<br/>advisory lock] --> DB
-    J --> BUS[Bus en memoria] --> AUD[Consumidor auditoría<br/>idempotente]
+    J --> BUS[RabbitMQ<br/>posada.eventos] --> WK[Worker de eventos<br/>auditoría · notificaciones<br/>idempotentes]
   end
   BE --- BE_mod
   DB -->|SSL, pooler| PG[(Supabase PostgreSQL<br/>schema booking · 25 tablas<br/>fn_* · v_* · triggers)]
@@ -65,7 +65,7 @@ flowchart LR
 
 - **La lógica crítica vive en la BD**: precios, cupo (con `FOR UPDATE`, sin sobreventa), máquina de estados, penalidades y eventos de negocio (triggers que escriben en `evento_outbox`). El backend **llama** a `fn_*` y consulta `v_*`; no reimplementa reglas.
 - **Jobs**: `fn_completar_estancias` (cada hora), publicador del outbox (cada 5 s), purga de `idempotencia` (diaria). (`fn_expirar_solicitudes` sigue en la BD, sin uso: ya no hay reservas por solicitud.) Cada job corre en una transacción con `pg_try_advisory_xact_lock` para que solo una instancia lo ejecute.
-- **Outbox**: los triggers escriben el evento en la **misma transacción** que el cambio; el publicador lee `publicado_en IS NULL … FOR UPDATE SKIP LOCKED`, lo entrega al bus en memoria (consumidor de auditoría idempotente por `evento_id`) y marca `publicado_en`.
+- **Outbox**: los triggers escriben el evento en la **misma transacción** que el cambio; el publicador lee `publicado_en IS NULL … FOR UPDATE SKIP LOCKED`, lo publica en RabbitMQ (exchange `posada.eventos`, con confirmación del broker) y marca `publicado_en` solo después; los consumidores (auditoría, notificaciones) corren en un worker aparte y son idempotentes por `evento_id`.
 
 **¿Por qué monolito modular ahora?** Un solo equipo, un solo dominio, una BD, plazo corto y presupuesto gratuito. Los módulos (`alojamientos`, `cuenta`, `host`, `admin`, `auth`, `jobs`) tienen fronteras claras y solo se comunican por servicios, de modo que separarlos luego es mecánico (ver §6).
 
@@ -238,7 +238,7 @@ Solo reseña el **huésped** de una reserva **COMPLETADA**, una vez por reserva 
 
 - Pagos y facturas **simulados con fines académicos** (sin pasarela real ni autorización del SRI); los datos de tarjeta no salen del navegador.
 - OAuth2 simplificado: no hay servidor de autorización ni `client_credentials` (Reto 2).
-- Webhooks sin entrega real; bus de eventos en memoria (se pierde al reiniciar; el outbox no, porque `publicado_en` solo se marca tras publicar).
+- Webhooks sin entrega real. Los consumidores de RabbitMQ (auditoría y notificaciones) son simulados con logs; si un consumidor falla, el reintento repite su acción (garantía *al menos una vez*, ver §15).
 - Un solo idioma (`es`), una moneda (`USD`), un país (`ec`); sin cadenas hoteleras ni planes de comida.
 - Rate limit en memoria (por instancia); con varias instancias habría que usar Redis.
 - El plan gratuito de Supabase se pausa por inactividad y el de Render "duerme": la primera petición tarda.
@@ -361,7 +361,7 @@ Disponible en la página pública **`/observabilidad`** (enlace en el pie) y en 
 
 ## 15. SOA, ESB y mensajería (semana 5)
 
-> **Qué está implementado y qué es diseño.** Implementado hoy: tabla `evento_outbox` llenada por triggers en la misma transacción que el cambio, job publicador cada 5 s (`publicar-outbox`, `FOR UPDATE SKIP LOCKED`, marca `publicado_en` solo después de publicar), bus **en memoria** (`backend/src/modules/jobs/bus-eventos.ts`) con un consumidor de auditoría idempotente, `correlacion_id` + `GET /orders/{id}/timeline`, y filas en `webhook_entrega`. **Diseño (no desplegado):** el broker, el exchange `posada.eventos`, las colas por consumidor, las DLQ y los consumidores fuera del proceso.
+> **Qué está implementado.** Tabla `evento_outbox` llenada por triggers en la misma transacción que el cambio; job publicador cada 5 s (`publicar-outbox`, `FOR UPDATE SKIP LOCKED`) que publica en RabbitMQ con confirmación del broker y marca `publicado_en` solo después; topología con el exchange `posada.eventos`, una cola por consumidor, reintentos con espera y DLQ; un worker independiente (`backend/src/worker-eventos.ts`) con consumidores idempotentes respaldados por la tabla `evento_procesado`; `correlacion_id` + `GET /orders/{id}/timeline`; y filas en `webhook_entrega`. **Diseño (no implementado):** consumidores de webhooks, facturación SRI y analítica.
 
 **Operaciones como servicios.** Cada capacidad del dominio se expone como una operación con contrato propio (REST, `/api/v1`), sin que el cliente conozca la BD:
 
@@ -375,33 +375,25 @@ Disponible en la página pública **`/observabilidad`** (enlace en el pie) y en 
 
 **ESB / API Gateway.** En una SOA clásica un ESB enruta, transforma, asegura y orquesta. En este prototipo ese papel lo cumple el **backend NestJS** como punto de entrada único (estilo *API Gateway*, "endpoints inteligentes, tuberías simples"): autenticación JWT con scopes y roles, validación de DTO, rate limit, `X-Correlation-Id`, `Idempotency-Key` + reproducción de respuestas, traducción de errores a ProblemDetails y del contrato (`snake_case`, ids opacos) al modelo de la BD. No hay orquestación pesada en un bus: la lógica transaccional vive en funciones de la BD y la integración asíncrona sale por eventos.
 
-**Diseño de mensajería con un exchange tipo *topic*.** El publicador del outbox dejaría de llamar al bus en memoria y publicaría en el exchange `posada.eventos` (durable). La *routing key* se deriva del `tipo` del evento:
+**Mensajería con un exchange tipo *topic* (implementada).** El publicador del outbox publica en el exchange `posada.eventos` (durable) con confirmación del broker. La *routing key* es el `tipo` del evento tal como sale del outbox (`ReservaCancelada`, `PagoRegistrado`, `FacturaAnulada`…): cada cola se enlaza con los tipos que le interesan, o con `#` para todos. Un segundo exchange, `posada.eventos.dlx` (directo), recibe los mensajes que esperan un reintento y los que fallaron definitivamente.
 
-| Evento (outbox) | Routing key |
-|---|---|
-| `ReservaCreada` / `ReservaModificada` / `ReservaCancelada` | `reserva.creada` / `reserva.modificada` / `reserva.cancelada` |
-| `PagoRegistrado` / `ReembolsoRegistrado` | `pago.registrado` / `pago.reembolsado` |
-| `FacturaEmitida` / `FacturaAnulada` | `factura.emitida` / `factura.anulada` |
-| `EstanciaCompletada`, `ResenaPublicada` | `estancia.completada`, `resena.publicada` |
-| `AlojamientoPublicado` / `AlojamientoSuspendido` | `alojamiento.publicado` / `alojamiento.suspendido` |
+**Una cola por consumidor** (cada uno recibe su copia y avanza a su ritmo; cada cola tiene además una cola `.retry` y una `.dlq`):
 
-**Una cola por consumidor** (cada uno recibe su copia y avanza a su ritmo):
+| Cola | Binding | Dónde corre | Para qué |
+|---|---|---|---|
+| `q.posada.auditoria` | `#` | worker | traza estructurada (`auditoria_evento`) de todos los eventos |
+| `q.posada.notificaciones` | `ReservaCreada`, `ReservaConfirmada`, `ReservaCancelada`, `ReservaRechazada`, `ReservaExpirada`, `EstanciaCompletada` | worker | avisos al huésped, simulados (`notificacion_simulada` en el log; no se envían correos) |
+| `q.posada.stock` | los mismos seis tipos de reserva | servicio `integration` (o monolito) | `StockGrpcService` empuja el cupo a Booking |
 
-| Cola | Binding | Para qué |
-|---|---|---|
-| `q.auditoria` | `#` | lo que hoy hace `AuditoriaConsumidor` |
-| `q.webhooks` | `reserva.creada`, `reserva.cancelada` | entregar `ORDER_CONFIRMED` / `ORDER_CANCELLED` (hoy solo se crean filas en `webhook_entrega`) |
-| `q.notificaciones` | `reserva.*`, `pago.*` | correos/avisos al huésped (hoy no se envían correos) |
-| `q.facturacion-sri` | `factura.*` | autorización electrónica real (hoy la factura es simulada) |
-| `q.analitica` | `#` | alimentar el dashboard sin consultar las tablas transaccionales |
+**Evolución (diseño, no implementado):** `q.webhooks` (entregar `ORDER_CONFIRMED` / `ORDER_CANCELLED`), `q.facturacion-sri` (autorización electrónica real) y `q.analitica` (alimentar el dashboard sin consultar las tablas transaccionales).
 
 **Mapeo con el outbox.** Cada mensaje lleva `message_id = evento_outbox.id`, `correlation_id = correlacion_id`, `type = tipo` y el `payload` como cuerpo JSON. El publicador usa *publisher confirms*: solo cuando el broker confirma se marca `publicado_en`; si el proceso cae antes, el evento se vuelve a publicar (entrega **al menos una vez**).
 
-**Idempotencia y DLQ.** Como puede haber duplicados, cada consumidor guarda `(consumidor, evento_id)` como clave única antes de actuar (hoy el consumidor de auditoría lo hace en memoria con un `Set`; en producción sería una tabla). Cada cola declara un *dead-letter exchange* `posada.eventos.dlx`: tras N reintentos con espera creciente, el mensaje va a `q.<consumidor>.dlq` para revisión manual y reproceso, sin bloquear la cola principal. El orden entre eventos de una misma reserva se conserva publicando en orden de `id` (y, en Kafka, usando `correlacion_id` como clave de partición).
+**Idempotencia y DLQ.** RabbitMQ entrega *al menos una vez*, así que puede haber duplicados. Cada consumidor del worker consulta la tabla `evento_procesado` (clave primaria `(consumidor, evento_id)`) antes de actuar y la completa solo después de ejecutar su acción; un duplicado se ignora y se registra `evento_duplicado_ignorado`. Si el consumidor lanza un error, el bus republica el mensaje en la cola `.retry` (espera fija de 10 s; al vencer, el mensaje vuelve a la cola principal) hasta 3 intentos; al tercero va a `q.posada.<consumidor>.dlq` para revisión manual y reproceso, sin bloquear la cola principal. Un mensaje que no es JSON válido va directo a la DLQ. **Limitaciones:** como el evento se marca como procesado después de la acción, un reintento repite la acción (aceptable con notificaciones simuladas; con correos reales habría que hacer idempotente el servicio de envío), y el procesamiento en paralelo (prefetch 10) no garantiza orden estricto entre eventos.
 
 **RabbitMQ vs Kafka.** RabbitMQ encaja mejor con este volumen y este patrón: enrutamiento por *topic*, una cola por consumidor, ack por mensaje, DLQ y reintentos nativos. Kafka conviene cuando se necesita retener el log y **reproducirlo** (rehacer proyecciones, analítica), con alto volumen y orden por partición, a cambio de más operación (particiones, retención, grupos de consumo).
 
-**Por qué no se despliega hoy.** El prototipo corre en planes gratuitos (Render + Supabase) sin broker administrado, en un solo proceso y sin consumidores externos todavía. El outbox ya garantiza que ningún evento se pierda (si el bus en memoria falla, `publicado_en` queda nulo y se reintenta), así que añadir un broker sumaría costo y operación sin un consumidor que lo necesite. Pasar a RabbitMQ solo cambia el publicador (los productores, que son los triggers, no cambian); es trabajo del Reto 2 junto con la entrega real de webhooks.
+**Despliegue.** El broker es CloudAMQP (plan gratuito, TLS en el puerto 5671); en local, un contenedor `rabbitmq:3-management`. RabbitMQ es obligatorio: sin `AMQP_URL` el servicio que publica no arranca (solo las pruebas automáticas usan `BUS_MODO=memoria`). El worker (`node dist/worker-eventos`) es un proceso independiente del API (otro Container App en Azure, o `npm run worker:eventos` en local): si cae, los eventos esperan en las colas y el outbox sigue garantizando que no se pierda ninguno. Topología, comandos y capturas: `docs/RABBITMQ.md`, `docs/asyncapi.yaml` y la sección H de `docs/EVIDENCIAS_RETO2.md`.
 
 ## 16. Guía de usuario
 
@@ -447,7 +439,7 @@ Disponible en la página pública **`/observabilidad`** (enlace en el pie) y en 
 
 **Aprendizajes.** Poner reglas en la BD evita inconsistencias, pero vuelve más difícil probarlas de forma aislada y obliga a repetir validaciones en el frontend para dar mensajes claros (el backend sigue siendo la fuente de verdad). El outbox separa "qué pasó" de "quién se entera", lo que hace barato cambiar luego el transporte. Mantener el contrato estable mientras el producto cambia exigió diseñar las extensiones como campos opcionales.
 
-**Limitaciones** (detalle en §10). Sin pasarela de pago ni SRI reales; sin broker ni entrega real de webhooks; rate limit y deduplicación del consumidor en memoria; pocas pruebas automáticas del backend y ninguna de las funciones SQL de precio y reembolso; no hay portal de anfitrión; *Eliminar* alojamiento es una suspensión, porque un borrado real (o un estado "archivado") requeriría cambiar el contrato.
+**Limitaciones** (detalle en §10). Sin pasarela de pago ni SRI reales; sin entrega real de webhooks; rate limit en memoria; consumidores de RabbitMQ simulados con logs; pocas pruebas automáticas del backend y ninguna de las funciones SQL de precio y reembolso; no hay portal de anfitrión; *Eliminar* alojamiento es una suspensión, porque un borrado real (o un estado "archivado") requeriría cambiar el contrato.
 
 **Evolución a microservicios** (§6). Separar por dueño de datos: Catálogo, Órdenes, Facturación, Cuenta y Notificaciones, cada uno con su BD; las vistas cruzadas se convierten en proyecciones alimentadas por eventos; el publicador del outbox pasa a RabbitMQ (§15) y el backend actual queda como API Gateway. Lo primero a extraer serían Notificaciones y Webhooks, porque ya solo dependen de eventos.
 

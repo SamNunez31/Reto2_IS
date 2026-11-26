@@ -49,8 +49,8 @@ Captura de auditoría: en el registro de consola de `posada-reservations` buscar
 ## F. Despliegue en Azure (PowerShell en tu PC, luego Cloud Shell)
 ```powershell
 cd C:\Users\pc\Desktop\Reto2_IS
-docker build -t samlu31/posada-backend:2.0.0 ./backend
-docker push samlu31/posada-backend:2.0.0
+docker build -t samlu31/posada-backend:2.1.0 ./backend
+docker push samlu31/posada-backend:2.1.0
 docker build -t samlu31/posada-gateway:1.0.0 ./gateway
 docker push samlu31/posada-gateway:1.0.0
 ```
@@ -63,3 +63,17 @@ Al terminar la demostración, para no gastar crédito: `az containerapp update -
 
 ## G. Mensaje para Joselyn
 > Hola Joselyn, la URL base de NODE_ALO_PEC ahora es `https://<gateway>…azurecontainerapps.io` (pasa por el API Gateway). El resto de la ficha sigue igual: mismo contrato v2.2.0, mismas llaves, mismo node id. La URL anterior sigue activa unos días por si necesitas comparar.
+
+## H. Mensajería con RabbitMQ (semana 5: SOA, ESB y mensajería)
+Requisitos: Postgres con `database/10_evento_procesado.sql` aplicado (31 tablas en `booking`) y `AMQP_URL` en `backend/.env` (local: `amqp://guest:guest@localhost:5672`, con `docker compose up -d rabbitmq`; nube: la URL `amqps://...` de CloudAMQP). Dos terminales en `backend/`:
+```powershell
+npm run start:dev        # API + publicador del outbox (job publicar-outbox, cada 5 s)
+npm run worker:eventos   # worker independiente: consumidores auditoria y notificaciones
+```
+1. **Evento publicado.** Cancela una reserva desde la aplicación (o por la API). Captura: log del API `"msg":"job","job":"publicar-outbox"`; y en `evento_outbox` el evento con `publicado_en` lleno.
+2. **Consumidores independientes.** Captura: log del worker con `auditoria_evento` y `notificacion_simulada` (`plantilla: reserva_cancelada`) para el mismo `evento_id`; y la tabla `evento_procesado` con una fila por consumidor.
+3. **Topología en la consola de RabbitMQ** (`http://localhost:15672`, guest/guest, o el panel de CloudAMQP). Capturas: *Exchanges* (`posada.eventos`, `posada.eventos.dlx`), *Queues* (`q.posada.auditoria`, `q.posada.notificaciones`, `q.posada.stock`, cada una con `.retry` y `.dlq`) y *Connections* (una del API y una del worker).
+4. **Idempotencia.** En la consola: *Exchanges → posada.eventos → Publish message*, routing key `ReservaCancelada`, propiedad `message_id` y cuerpo JSON con el `id` de un evento ya procesado (`{"id": <id>, "tipo": "ReservaCancelada", "agregado": "reserva", "agregado_id": "x", "correlacion_id": "x", "payload": {}, "created_at": "2026-01-01T00:00:00Z"}`). Captura: log del worker con `evento_duplicado_ignorado` y una sola fila en `evento_procesado`.
+5. **Reintentos y DLQ.** Con el worker corriendo, detén Postgres (`docker stop posada_reto2_db`) y publica un mensaje nuevo desde la consola con un `id` que no exista (p. ej. 900001). Captura: log del worker con `bus_reintento_programado` (intentos 1 y 2, cada 10 s) y `bus_mensaje_a_dlq` (intento 3), y la cola `q.posada.notificaciones.dlq` con 1 mensaje. Después `docker start posada_reto2_db`, y vacía la DLQ (*Purge Messages*).
+6. **Recuperación.** Detén el worker, cancela una reserva y observa el mensaje esperando en `q.posada.notificaciones` (columna *Ready*); al iniciar el worker se procesa. Captura antes y después.
+Detalle de la topología: `docs/RABBITMQ.md`; contrato de los eventos: `docs/asyncapi.yaml`.
