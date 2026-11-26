@@ -3,7 +3,7 @@
 # Ejecutar en Azure Cloud Shell (bash) o en una terminal con "az login" hecho.
 #
 #   RG=<grupo-de-recursos> APP_ORIGINAL=posada-alojamientos-api \
-#   TAG_BACKEND=2.1.0 TAG_GATEWAY=1.0.0 bash desplegar-microservicios-azure.sh
+#   TAG_BACKEND=2.4.0 TAG_GATEWAY=1.0.0 bash desplegar-microservicios-azure.sh
 #
 # RabbitMQ es OBLIGATORIO: la app original debe tener AMQP_URL (valor, no secretRef) o el script se detiene.
 # Apps nuevas: usa az containerapp create (este script). Para actualizar apps que ya existen, usa az containerapp secret set / update.
@@ -16,7 +16,7 @@ umask 077
 trap 'rm -f /tmp/env_original.json /tmp/env_base.txt /tmp/env_secretos.txt' EXIT
 : "${RG:?define RG (grupo de recursos)}"
 APP_ORIGINAL="${APP_ORIGINAL:-posada-alojamientos-api}"
-TAG_BACKEND="${TAG_BACKEND:-2.1.0}"
+TAG_BACKEND="${TAG_BACKEND:-2.4.0}"
 TAG_GATEWAY="${TAG_GATEWAY:-1.0.0}"
 HUB="${HUB:-samlu31}"
 MIN_ACTIVAS="${MIN_ACTIVAS:-1}"   # réplicas mínimas de gateway, reservations e integration (demo). 0 = escala a cero.

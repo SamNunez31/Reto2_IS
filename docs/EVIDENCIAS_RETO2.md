@@ -49,8 +49,8 @@ Captura de auditoría: en el registro de consola de `posada-reservations` buscar
 ## F. Despliegue en Azure (PowerShell en tu PC, luego Cloud Shell)
 ```powershell
 cd C:\Users\pc\Desktop\Reto2_IS
-docker build -t samlu31/posada-backend:2.1.0 ./backend
-docker push samlu31/posada-backend:2.1.0
+docker build -t samlu31/posada-backend:2.4.0 ./backend
+docker push samlu31/posada-backend:2.4.0
 docker build -t samlu31/posada-gateway:1.0.0 ./gateway
 docker push samlu31/posada-gateway:1.0.0
 ```
