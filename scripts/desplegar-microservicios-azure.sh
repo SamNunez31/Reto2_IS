@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Despliega los 4 microservicios + el gateway en Azure Container Apps (Reto 2).
+# Despliega los 4 microservicios + el worker de eventos + el gateway en Azure Container Apps (Reto 2/3).
 # Ejecutar en Azure Cloud Shell (bash) o en una terminal con "az login" hecho.
 #
 #   RG=<grupo-de-recursos> APP_ORIGINAL=posada-alojamientos-api \
-#   TAG_BACKEND=2.0.0 TAG_GATEWAY=1.0.0 bash desplegar-microservicios-azure.sh
+#   TAG_BACKEND=2.1.0 TAG_GATEWAY=1.0.0 bash desplegar-microservicios-azure.sh
+#
+# RabbitMQ es OBLIGATORIO: la app original debe tener AMQP_URL (valor, no secretRef) o el script se detiene.
+# Apps nuevas: usa az containerapp create (este script). Para actualizar apps que ya existen, usa az containerapp secret set / update.
 #
 # Copia las variables de entorno (DATABASE_URL, JWT_SECRET, SERVICE_API_KEY, STOCK_REST_*, ...) de la app
 # original. Las sensibles se crean como SECRETOS de Container Apps (secretref:), no como variables en claro.
@@ -13,10 +16,11 @@ umask 077
 trap 'rm -f /tmp/env_original.json /tmp/env_base.txt /tmp/env_secretos.txt' EXIT
 : "${RG:?define RG (grupo de recursos)}"
 APP_ORIGINAL="${APP_ORIGINAL:-posada-alojamientos-api}"
-TAG_BACKEND="${TAG_BACKEND:-2.0.0}"
+TAG_BACKEND="${TAG_BACKEND:-2.1.0}"
 TAG_GATEWAY="${TAG_GATEWAY:-1.0.0}"
 HUB="${HUB:-samlu31}"
 MIN_ACTIVAS="${MIN_ACTIVAS:-1}"   # réplicas mínimas de gateway, reservations e integration (demo). 0 = escala a cero.
+MIN_WORKER="${MIN_WORKER:-1}"     # worker de eventos: SIN entrada HTTP no escala solo; con 0 queda apagado y no consume. 1 = consume 24/7; 0 = apagarlo fuera de la demo.
 
 command -v jq >/dev/null || { echo "Falta jq"; exit 1; }
 ENV_ID=$(az containerapp show -n "$APP_ORIGINAL" -g "$RG" --query properties.environmentId -o tsv)
@@ -33,6 +37,7 @@ grep -E "$PATRON_SECRETO" /tmp/env_base.txt > /tmp/env_secretos.txt || true
 grep -vE "$PATRON_SECRETO" /tmp/env_base.txt > /tmp/env_base_plano.txt || true
 mv /tmp/env_base_plano.txt /tmp/env_base.txt
 # Si la app original no tenía METRICS_TOKEN, se genera uno para proteger /metrics de cada servicio.
+grep -q '^AMQP_URL=' /tmp/env_secretos.txt || { echo "Falta AMQP_URL (RabbitMQ es obligatorio) como valor en la app original $APP_ORIGINAL"; exit 1; }
 grep -q '^METRICS_TOKEN=' /tmp/env_secretos.txt || echo "METRICS_TOKEN=$(openssl rand -hex 24)" >> /tmp/env_secretos.txt
 mapfile -t BASE < /tmp/env_base.txt
 mapfile -t SECRETOS < /tmp/env_secretos.txt
@@ -62,6 +67,16 @@ crear_servicio posada-catalog      catalog      0
 crear_servicio posada-reservations reservations "$MIN_ACTIVAS"
 crear_servicio posada-integration  integration  "$MIN_ACTIVAS"
 
+# Worker de eventos: misma imagen, otro comando, sin ingress. Consume de RabbitMQ (auditoria y notificaciones).
+# Máximo 1 réplica: con una sola evitamos procesar en paralelo; la idempotencia (tabla evento_procesado) cubre los duplicados.
+echo ">> posada-worker-eventos (min=$MIN_WORKER, max=1)"
+az containerapp create -n posada-worker-eventos -g "$RG" --environment "$ENV_ID" \
+  --image "docker.io/$HUB/posada-backend:$TAG_BACKEND" \
+  --command node --args dist/worker-eventos \
+  --cpu 0.25 --memory 0.5Gi --min-replicas "$MIN_WORKER" --max-replicas 1 \
+  --secrets "${SECRETS_ARGS[@]}" \
+  --env-vars "${BASE[@]}" "${ENV_SECRETOS[@]}" NODE_ENV=production -o none
+
 fqdn() { az containerapp show -n "$1" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv; }
 API_KEY=$(grep '^SERVICE_API_KEY=' /tmp/env_secretos.txt | cut -d= -f2-)
 [ -n "$API_KEY" ] || { echo "No encontré SERVICE_API_KEY en la app original"; exit 1; }
@@ -87,4 +102,5 @@ done
 
 echo
 echo "LISTO. URL base del nodo (para Booking y el frontend): $GW"
+echo "Worker de eventos: az containerapp logs show -n posada-worker-eventos -g $RG --follow   (apagar: --min-replicas 0)"
 echo "Pruebas:  curl $GW/gateway/health   |   curl $GW/api/v2/alojamientos/health"
