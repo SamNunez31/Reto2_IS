@@ -50,6 +50,8 @@ export const TIPOS_RESERVA = [
 export const CONSUMIDORES: readonly DefConsumidor[] = [
   { nombre: 'auditoria', claves: ['#'] },
   { nombre: 'notificaciones', claves: TIPOS_RESERVA },
+  // StockGrpcService (sincroniza el cupo con Booking) consume de aqui; corre dentro del servicio que publica (integration o monolito)
+  { nombre: 'stock', claves: TIPOS_RESERVA },
 ];
 
 export const cola = (nombre: string): string => `q.posada.${nombre}`;

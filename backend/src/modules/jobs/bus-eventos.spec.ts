@@ -116,6 +116,10 @@ describe('BusEventos (RabbitMQ obligatorio)', () => {
     await expect(new BusEventos().publicar(evento)).rejects.toThrow(/RabbitMQ no disponible/);
   });
 
+  it('el consumidor stock (StockGrpcService) esta definido en la topologia', () => {
+    expect(() => new BusEventos().suscribir(jest.fn(), 'stock')).not.toThrow();
+  });
+
   it('suscribir con un nombre no definido falla', () => {
     expect(() => new BusEventos().suscribir(jest.fn(), 'otro')).toThrow(/no definido/);
   });
