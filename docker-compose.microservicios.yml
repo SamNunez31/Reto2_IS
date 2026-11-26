@@ -70,6 +70,7 @@ services:
   worker-eventos:
     <<: *servicio
     command: ['node', 'dist/worker-eventos']
+    healthcheck: { disable: true }   # el worker no sirve HTTP: se ignora el HEALTHCHECK del Dockerfile
     environment: { <<: *entorno, SERVICE_ROLE: integration }
 
   gateway:
