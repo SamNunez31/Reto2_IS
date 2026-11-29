@@ -23,3 +23,11 @@ Thumbs.db
 
 # Carpeta temporal
 _to_delete/
+
+# Skills locales de diseño (design-taste-frontend e impeccable) y sus archivos generados: no se versionan
+.claude/skills/design-taste-frontend/
+skills-lock.json
+.taste-skill/
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.impeccable/
