@@ -12,7 +12,7 @@ Fecha: 2026-11-28 · Rama: `docs/auditoria-reto3` · Base: `f86a727`
 
 ## Avisos previos
 
-1. **Posible toma de cuentas** (✔✔ en código, depende de Azure): `forgot-password` devuelve el enlace con el token si `APP_ENV` no es exactamente `production` (`M/auth/auth.service.ts:104-105`). Revisar la variable en los despliegues antes que cualquier otra cosa. Detalle en A.
+1. **Posible toma de cuentas: resuelto** en el commit `28dcdf7`; configuración de Azure verificada por el equipo (`APP_ENV=production`, `NODE_ENV=production`). Detalle en el Top 10, hallazgo 1. Las filas de A describen el código anterior a la corrección.
 2. **El script y la decisión D-01 no coinciden**: `scripts/desplegar-microservicios-azure.sh:59,65-68` despliega los 4 servicios con ingress `internal`; `docs/DECISIONES.md:5-12` dice que hoy están en `external`. Esta auditoría asume `external`. El estado real en Azure está NO VERIFICADO.
 3. **`CLAUDE.md` difiere del código** en cuatro puntos: RabbitMQ publica la fila en JSON plano, no CloudEvents (`M/jobs/bus-eventos.ts:123`); el bus en memoria se activa con `BUS_MODO=memoria`, no con `AMQP_URL` vacío (`bus-eventos.ts:32-34,72-78`); `X-Correlation-Id` no llega de extremo a extremo (ver F); la observabilidad del frontend usa la clave `posadaec-observability:v1` y 200 eventos, no 300 (`F/core/services/observabilidad.service.ts:12-17`).
 
@@ -42,7 +42,7 @@ Las de la columna "Sin credenciales", más `/metrics` si el token está vacío. 
 
 | Elemento | Existe hoy | Dónde | Brecha | Esfuerzo | Riesgo contrato |
 |---|---|---|---|---|---|
-| Token de recuperación oculto fuera de desarrollo ✔✔ | parcial | `M/auth/auth.service.ts:104-105`; `M/auth/auth.controller.ts:50-52`; `backend/Dockerfile:12`; script `:32,62` | Solo mira `APP_ENV`; el script y el Dockerfile fijan `NODE_ENV`. Además la respuesta distinta revela qué correos existen. `render.yaml:15-16` sí fija `APP_ENV` | S | Bajo (la pantalla de Angular que lee `enlace_simulado` no está enrutada; ver Top 10, hallazgo 1) |
+| Token de recuperación oculto fuera de desarrollo ✔✔ (**resuelto en `28dcdf7`**) | sí | `M/auth/auth.service.ts:104-105`; `M/auth/auth.controller.ts:50-52`; `backend/Dockerfile:12`; script `:32,62` | Solo mira `APP_ENV`; el script y el Dockerfile fijan `NODE_ENV`. Además la respuesta distinta revela qué correos existen. `render.yaml:15-16` sí fija `APP_ENV` | S | Bajo (la pantalla de Angular que lee `enlace_simulado` no está enrutada; ver Top 10, hallazgo 1) |
 | Control de acceso entre gateway y servicios | no | script `:59-68`; `docs/DECISIONES.md:5-12` | No se exige `SERVICE_API_KEY` ni identidad del gateway en cada servicio | M | Medio (clientes que llamen directo) |
 | Titularidad en `GET /api/v2/clientes` ✔✔ | no | `M/alojamientos-v2/clientes-v2.controller.ts:15-21,33-44`; `C/auth/decorators.ts:18` | Cualquier usuario registrado consulta por correo o identificación y obtiene identificación y teléfono ajenos; 200/404 permite enumerar | S | Medio (Booking usa API key; mantenerle el acceso) |
 | `SERVICE_ROLE` con errata ✔✔ | parcial | `rol-servicio.ts:49-51`; `M/jobs/jobs.service.ts:45-46`; `M/jobs/bus-eventos.ts:43-44` | El ruteo cae a monolito (sirve todo), pero jobs y bus lo tratan como "no integration". Falta fallar al arrancar | S | Bajo |
@@ -330,7 +330,14 @@ Solo se conoce que el Criterio 2 (identificación y optimización de problemas) 
 
 ### Hallazgo 1 · Severidad ALTA: el token de recuperación de clave viaja en la respuesta de la API
 
-**Condición:** el backend no tiene `APP_ENV` exactamente igual a `production`. Estado en Azure: **NO VERIFICADO**. Hallazgo por lectura de código; no se ejecutó.
+**Estado: RESUELTO.**
+
+- Corregido en el código en el commit `28dcdf7`: el enlace solo se devuelve con `APP_ENV=development` y `NODE_ENV` distinto de `production`, con 9 casos de prueba en `auth-recuperacion.spec.ts`.
+- Verificado en Azure por el equipo: `APP_ENV=production` y `NODE_ENV=production`, con lo que el enlace no se devuelve. Esta auditoría no accedió a Azure y no comprobó qué commit está desplegado.
+
+Lo que sigue describe el problema **antes** de la corrección (los números de línea son los de entonces).
+
+**Condición original:** el backend no tenía `APP_ENV` exactamente igual a `production`. Hallazgo por lectura de código.
 
 **1. Cómo se filtra**
 
@@ -340,11 +347,11 @@ Solo se conoce que el Criterio 2 (identificación y optimización de problemas) 
 **2. Quién puede verlo**
 
 - **Cualquiera, sin autenticarse**, que conozca el correo de una cuenta activa. No hace falta ser admin ni tener acceso a logs. Único freno: 5 peticiones por minuto por IP y réplica (`auth.controller.ts:13,48`).
-- Sirve contra cuentas ADMIN: la consulta no filtra por rol (`auth.service.ts:91`) y el correo del admin está publicado (`README.md:96`; `database/02_datos_demo.sql:4,17`).
+- Sirve contra cuentas ADMIN: la consulta no filtra por rol (`auth.service.ts:91`) y el correo del admin figura en el repositorio (`database/02_datos_demo.sql:4,17`; se retiró de la documentación en `8368959`).
 - Con el token se llama a `POST /api/v1/auth/reset-password` (`auth.service.ts:109-124`). No hace falta la pantalla web.
 - La respuesta además revela si el correo existe: trae `enlace_simulado` o `{}` (`auth.service.ts:92-96,105`).
 
-**3. ¿Explotable hoy en Azure?** **NO VERIFICADO.**
+**3. ¿Explotable en Azure?** **No**, según la verificación de variables del equipo. El análisis previo del repositorio era:
 
 - `scripts/desplegar-microservicios-azure.sh:32,62` fija `NODE_ENV=production` y copia el resto de variables de la app original; no fija `APP_ENV`. `backend/Dockerfile:12` tampoco.
 - `entorno.ts:5,17` acepta `APP_ENV` o `NODE_ENV`, pero `auth.service.ts:104` solo mira `APP_ENV`: con `NODE_ENV=production` y sin `APP_ENV`, el enlace se devuelve.
@@ -352,7 +359,7 @@ Solo se conoce que el Criterio 2 (identificación y optimización de problemas) 
 - `render.yaml:15-16` sí fija `APP_ENV=production` (valor real en Render: NO VERIFICADO). En local es explotable con `backend/.env.example:13-14` (`development`) o sin `APP_ENV`.
 - Cómo cerrarlo: mirar en el portal el valor de `APP_ENV` en el servicio `identity`.
 
-**4. Cambio mínimo (propuesto, no aplicado)**
+**4. Cambio mínimo (aplicado en `28dcdf7`)**
 
 - En `auth.service.ts:104`, invertir la condición para que falle cerrado: devolver el enlace solo si `APP_ENV` es `development` **y** `NODE_ENV` no es `production`; en cualquier otro caso, `{}`. Añadir una prueba por combinación.
 - Mitigación sin código: definir `APP_ENV=production` en `identity`.
@@ -363,11 +370,11 @@ Solo se conoce que el Criterio 2 (identificación y optimización de problemas) 
 
 - Pedir un token nuevo no invalida los anteriores (`auth.service.ts:99-103`).
 - Cambiar la clave no cierra las sesiones JWT abiertas (`auth.service.ts:120`; `backend/src/common/auth/guards.ts:27-39`).
-- La clave de las cuentas demo está publicada (`README.md:95`; `database/02_datos_demo.sql:3`). Si producción la cambió (`database/produccion_asegurar_cuentas_demo.sql`): **NO VERIFICADO**.
+- La clave de las cuentas demo sigue en el repositorio (`database/02_datos_demo.sql:3`) y en el historial de Git; se retiró de la documentación en `8368959`. Si producción la cambió (`database/produccion_asegurar_cuentas_demo.sql`): **NO VERIFICADO**.
 
 | # | Brecha | Cómo demostrarla | Esfuerzo | Riesgo contrato |
 |---|---|---|---|---|
-| 1 | **ALTA** · Token de recuperación en la respuesta si `APP_ENV` ≠ `production` (detalle arriba) | Pedir recuperación en un entorno local y ver la respuesta | S | Bajo |
+| 1 | **resuelto** (`28dcdf7`) · Token de recuperación en la respuesta si `APP_ENV` ≠ `production` | `auth-recuperacion.spec.ts`; variables verificadas en Azure por el equipo | S | Bajo |
 | 2 | Reserva y pago duplicados en v2 tras fallo posterior al COMMIT (B) | Inyectar fallo en el `UPDATE` de idempotencia y reintentar | M | Medio |
 | 3 | Eventos de stock perdidos por `ack` anticipado; modificaciones no enviadas (C, D) | Apagar el stock falso, reservar y mirar colas y DLQ | S | Bajo |
 | 4 | Red dentro de transacciones, pool de 3, sin timeouts ni circuit breaker; `sync` de hasta 160 s (C) | Booking lento y carga concurrente; medir p95 y errores de conexión | M | Bajo a Medio |
