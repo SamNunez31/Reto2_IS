@@ -42,7 +42,7 @@ Las de la columna "Sin credenciales", más `/metrics` si el token está vacío. 
 
 | Elemento | Existe hoy | Dónde | Brecha | Esfuerzo | Riesgo contrato |
 |---|---|---|---|---|---|
-| Token de recuperación oculto fuera de desarrollo ✔✔ | parcial | `M/auth/auth.service.ts:104-105`; `M/auth/auth.controller.ts:50-52`; `backend/Dockerfile:12`; script `:32,62` | Solo mira `APP_ENV`; el script y el Dockerfile fijan `NODE_ENV`. Además la respuesta distinta revela qué correos existen. `render.yaml:15-16` sí fija `APP_ENV` | S | Bajo (Angular usa `enlace_simulado` en local) |
+| Token de recuperación oculto fuera de desarrollo ✔✔ | parcial | `M/auth/auth.service.ts:104-105`; `M/auth/auth.controller.ts:50-52`; `backend/Dockerfile:12`; script `:32,62` | Solo mira `APP_ENV`; el script y el Dockerfile fijan `NODE_ENV`. Además la respuesta distinta revela qué correos existen. `render.yaml:15-16` sí fija `APP_ENV` | S | Bajo (la pantalla de Angular que lee `enlace_simulado` no está enrutada; ver Top 10, hallazgo 1) |
 | Control de acceso entre gateway y servicios | no | script `:59-68`; `docs/DECISIONES.md:5-12` | No se exige `SERVICE_API_KEY` ni identidad del gateway en cada servicio | M | Medio (clientes que llamen directo) |
 | Titularidad en `GET /api/v2/clientes` ✔✔ | no | `M/alojamientos-v2/clientes-v2.controller.ts:15-21,33-44`; `C/auth/decorators.ts:18` | Cualquier usuario registrado consulta por correo o identificación y obtiene identificación y teléfono ajenos; 200/404 permite enumerar | S | Medio (Booking usa API key; mantenerle el acceso) |
 | `SERVICE_ROLE` con errata ✔✔ | parcial | `rol-servicio.ts:49-51`; `M/jobs/jobs.service.ts:45-46`; `M/jobs/bus-eventos.ts:43-44` | El ruteo cae a monolito (sirve todo), pero jobs y bus lo tratan como "no integration". Falta fallar al arrancar | S | Bajo |
@@ -328,9 +328,46 @@ Límite: los nombres salen de las interfaces y, para admin, de las plantillas. E
 
 Solo se conoce que el Criterio 2 (identificación y optimización de problemas) pesa 60 %; no se encontró la rúbrica en el repositorio. El orden prioriza problemas **demostrables** (reproducir antes y medir después), su gravedad y su coste. Es un juicio, no un puntaje oficial.
 
+### Hallazgo 1 · Severidad ALTA: el token de recuperación de clave viaja en la respuesta de la API
+
+**Condición:** el backend no tiene `APP_ENV` exactamente igual a `production`. Estado en Azure: **NO VERIFICADO**. Hallazgo por lectura de código; no se ejecutó.
+
+**1. Cómo se filtra**
+
+- `POST /api/v1/auth/forgot-password` genera el token (`backend/src/modules/auth/auth.service.ts:98`) y lo devuelve en `data.enlace_simulado` (`auth.service.ts:104-105`; `auth.controller.ts:50-52`), como `{PUBLIC_WEB_URL}/restablecer-clave?token=…` (token en la query).
+- No sale por logs (`backend/src/common/middleware/http-middlewares.ts:25` registra solo la ruta), ni por outbox o RabbitMQ (`token_usuario` no emite eventos), ni por correo (no hay ningún mailer). En la BD solo se guarda su SHA-256 (`auth.service.ts:102`; `database/01_esquema.sql:88-98`).
+
+**2. Quién puede verlo**
+
+- **Cualquiera, sin autenticarse**, que conozca el correo de una cuenta activa. No hace falta ser admin ni tener acceso a logs. Único freno: 5 peticiones por minuto por IP y réplica (`auth.controller.ts:13,48`).
+- Sirve contra cuentas ADMIN: la consulta no filtra por rol (`auth.service.ts:91`) y el correo del admin está publicado (`README.md:96`; `database/02_datos_demo.sql:4,17`).
+- Con el token se llama a `POST /api/v1/auth/reset-password` (`auth.service.ts:109-124`). No hace falta la pantalla web.
+- La respuesta además revela si el correo existe: trae `enlace_simulado` o `{}` (`auth.service.ts:92-96,105`).
+
+**3. ¿Explotable hoy en Azure?** **NO VERIFICADO.**
+
+- `scripts/desplegar-microservicios-azure.sh:32,62` fija `NODE_ENV=production` y copia el resto de variables de la app original; no fija `APP_ENV`. `backend/Dockerfile:12` tampoco.
+- `entorno.ts:5,17` acepta `APP_ENV` o `NODE_ENV`, pero `auth.service.ts:104` solo mira `APP_ENV`: con `NODE_ENV=production` y sin `APP_ENV`, el enlace se devuelve.
+- La ruta se publica por el gateway (`gateway/kong.tmpl.yml:88-118`), así que no depende de si el ingress de los servicios es `internal` o `external`.
+- `render.yaml:15-16` sí fija `APP_ENV=production` (valor real en Render: NO VERIFICADO). En local es explotable con `backend/.env.example:13-14` (`development`) o sin `APP_ENV`.
+- Cómo cerrarlo: mirar en el portal el valor de `APP_ENV` en el servicio `identity`.
+
+**4. Cambio mínimo (propuesto, no aplicado)**
+
+- En `auth.service.ts:104`, invertir la condición para que falle cerrado: devolver el enlace solo si `APP_ENV` es `development` **y** `NODE_ENV` no es `production`; en cualquier otro caso, `{}`. Añadir una prueba por combinación.
+- Mitigación sin código: definir `APP_ENV=production` en `identity`.
+- **Contrato:** no cambia ruta, estado 200 ni envoltorio; `enlace_simulado` ya es opcional. Angular lo trata como tal (`frontend/src/app/features/auth/recuperar.component.ts:62`) y además esa pantalla no está enrutada (`frontend/src/app/app.routes.ts:43-44` redirige a `login`). Flutter: **NO VERIFICADO** (su código no está aquí); solo le afectaría si leyera `enlace_simulado`.
+- Efecto funcional: sin mailer, donde no se devuelva el enlace nadie puede recuperar su clave.
+
+**Fuera del cambio mínimo, relacionado**
+
+- Pedir un token nuevo no invalida los anteriores (`auth.service.ts:99-103`).
+- Cambiar la clave no cierra las sesiones JWT abiertas (`auth.service.ts:120`; `backend/src/common/auth/guards.ts:27-39`).
+- La clave de las cuentas demo está publicada (`README.md:95`; `database/02_datos_demo.sql:3`). Si producción la cambió (`database/produccion_asegurar_cuentas_demo.sql`): **NO VERIFICADO**.
+
 | # | Brecha | Cómo demostrarla | Esfuerzo | Riesgo contrato |
 |---|---|---|---|---|
-| 1 | Enlace de recuperación con token si `APP_ENV` ≠ `production` (A) | Pedir recuperación en un entorno de prueba y ver la respuesta | S | Bajo |
+| 1 | **ALTA** · Token de recuperación en la respuesta si `APP_ENV` ≠ `production` (detalle arriba) | Pedir recuperación en un entorno local y ver la respuesta | S | Bajo |
 | 2 | Reserva y pago duplicados en v2 tras fallo posterior al COMMIT (B) | Inyectar fallo en el `UPDATE` de idempotencia y reintentar | M | Medio |
 | 3 | Eventos de stock perdidos por `ack` anticipado; modificaciones no enviadas (C, D) | Apagar el stock falso, reservar y mirar colas y DLQ | S | Bajo |
 | 4 | Red dentro de transacciones, pool de 3, sin timeouts ni circuit breaker; `sync` de hasta 160 s (C) | Booking lento y carga concurrente; medir p95 y errores de conexión | M | Bajo a Medio |
