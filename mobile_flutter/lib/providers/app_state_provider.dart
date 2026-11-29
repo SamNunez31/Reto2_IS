@@ -1,0 +1,119 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/servicio_item.dart';
+import '../models/sesion.dart';
+import '../services/api_service.dart';
+
+class AppStateProvider extends ChangeNotifier {
+  AppStateProvider({required this.api, required this.prefs}) {
+    _restaurarSesion();
+  }
+
+  static const _claveSesion = 'sesion';
+
+  final ApiService api;
+  final SharedPreferences prefs;
+
+  // ---- Sesión ----
+  Sesion? _sesion;
+
+  /// Null si no hay sesión o ya venció (el JWT dura 30 minutos).
+  Sesion? get sesion => _sesion?.vencida() == true ? null : _sesion;
+
+  void _restaurarSesion() {
+    final guardada = prefs.getString(_claveSesion);
+    if (guardada == null) return;
+    try {
+      final s = Sesion.fromJson(Map<String, dynamic>.from(jsonDecode(guardada) as Map));
+      if (s.token.isNotEmpty && !s.vencida()) _sesion = s;
+    } catch (_) {
+      // Dato guardado ilegible: se vuelve a iniciar sesión.
+    }
+  }
+
+  Future<void> iniciarSesion(String email, String clave) async =>
+      _guardarSesion(await api.login(email, clave));
+
+  Future<void> registrar({
+    required String email,
+    required String clave,
+    required String nombres,
+    required String apellidos,
+    String telefono = '',
+  }) async =>
+      _guardarSesion(await api.registrar(
+        email: email,
+        clave: clave,
+        nombres: nombres,
+        apellidos: apellidos,
+        telefono: telefono,
+      ));
+
+  Future<void> _guardarSesion(Sesion s) async {
+    if (s.rol == 'ADMIN') {
+      throw ApiException(403, 'Esta app es solo para huéspedes. Usa la web para administrar.');
+    }
+    _sesion = s;
+    await prefs.setString(_claveSesion, jsonEncode(s.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> cerrarSesion() async {
+    _sesion = null;
+    await prefs.remove(_claveSesion);
+    notifyListeners();
+  }
+
+  // ---- Catálogo ----
+  List<ServicioItem> catalogo = [];
+  bool cargando = true;
+  bool hayMas = false;
+  String? error;
+
+  int _paginas = 1;
+  int _version = 0; // descarta respuestas anteriores a una acción del usuario
+  bool _enCurso = false;
+
+  /// [silencioso] es el sondeo: no muestra carga y, si falla, conserva los datos.
+  Future<void> cargarCatalogo({bool silencioso = false}) async {
+    if (silencioso && _enCurso) return;
+    final version = ++_version;
+    _enCurso = true;
+    if (!silencioso) {
+      cargando = true;
+      error = null;
+      notifyListeners();
+    }
+    try {
+      final items = <ServicioItem>[];
+      String? cursor;
+      for (var i = 0; i < _paginas; i++) {
+        final pagina = await api.getCatalogo(pagina: cursor);
+        items.addAll(pagina.items);
+        cursor = pagina.siguiente;
+        if (cursor == null) break;
+      }
+      if (version != _version) return;
+      catalogo = items;
+      hayMas = cursor != null;
+      error = null;
+    } catch (e) {
+      if (version != _version || silencioso) return;
+      error = mensajeDeError(e);
+    } finally {
+      if (version == _version) {
+        _enCurso = false;
+        cargando = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> cargarMas() {
+    _paginas++;
+    return cargarCatalogo();
+  }
+}

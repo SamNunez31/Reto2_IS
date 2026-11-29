@@ -1,0 +1,38 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'providers/app_state_provider.dart';
+import 'screens/catalogo_screen.dart';
+import 'screens/login_screen.dart';
+import 'services/api_service.dart';
+import 'services/dispositivo.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  final api = ApiService(huella: await huellaDispositivo(prefs));
+  runApp(PosadaApp(estado: AppStateProvider(api: api, prefs: prefs)));
+}
+
+class PosadaApp extends StatelessWidget {
+  const PosadaApp({super.key, required this.estado});
+
+  final AppStateProvider estado;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider.value(
+      value: estado,
+      child: MaterialApp(
+        title: 'Posada EC',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E))),
+        routes: {
+          '/': (_) => const CatalogoScreen(),
+          '/login': (_) => const LoginScreen(),
+        },
+      ),
+    );
+  }
+}
