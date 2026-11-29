@@ -62,7 +62,7 @@ docker compose -f docker-compose.microservicios.yml up -d   # Kong + los 4 servi
 ```
 
 Aplicar un script suelto al contenedor (PowerShell):
-`Get-Content database\<archivo>.sql -Raw | docker exec -i posada_reto2_db psql -U postgres -d booking_db -v ON_ERROR_STOP=1`
+`Get-Content database\<archivo>.sql -Raw | docker exec -i posada_reto2_db psql -U postgres -d posada_reto2 -v ON_ERROR_STOP=1`
 
 ## Arquitectura
 
