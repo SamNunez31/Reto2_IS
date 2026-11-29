@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../models/servicio_item.dart';
 import '../providers/app_state_provider.dart';
+import 'comunes.dart';
+import 'detalle_screen.dart';
 
 class CatalogoScreen extends StatefulWidget {
   const CatalogoScreen({super.key});
@@ -42,13 +44,32 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   Widget build(BuildContext context) {
     final estado = context.watch<AppStateProvider>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Alojamientos'), actions: [_Cuenta(estado)]),
+      appBar: AppBar(
+        title: const Text('Alojamientos'),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              if (await asegurarSesion(context) && context.mounted) {
+                Navigator.pushNamed(context, '/mis-reservas');
+              }
+            },
+            child: const Text('Mis Reservas'),
+          ),
+          _Cuenta(estado),
+        ],
+      ),
       body: estado.cargando && estado.catalogo.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: estado.cargarCatalogo,
               child: estado.catalogo.isEmpty
-                  ? _lista([_SinDatos(estado.error, estado.cargarCatalogo)])
+                  ? _lista([
+                      Aviso(
+                        mensaje: estado.error ?? 'No hay servicios disponibles',
+                        reintentar: estado.cargarCatalogo,
+                        esError: estado.error != null,
+                      ),
+                    ])
                   : _lista([
                       if (estado.error != null)
                         ListTile(
@@ -74,11 +95,11 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
   }
 
   Widget _lista(List<Widget> hijos) => ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        itemCount: hijos.length,
-        itemBuilder: (_, i) => hijos[i],
-      );
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    itemCount: hijos.length,
+    itemBuilder: (_, i) => hijos[i],
+  );
 }
 
 class _Cuenta extends StatelessWidget {
@@ -90,9 +111,10 @@ class _Cuenta extends StatelessWidget {
   Widget build(BuildContext context) {
     final sesion = estado.sesion;
     if (sesion == null) {
-      return TextButton(
+      return IconButton(
+        tooltip: 'Ingresar',
         onPressed: () => Navigator.pushNamed(context, '/login'),
-        child: const Text('Ingresar'),
+        icon: const Icon(Icons.login),
       );
     }
     return PopupMenuButton<String>(
@@ -124,37 +146,41 @@ class _Tarjeta extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (s.imagenUrl != null)
-            Image.network(
-              s.imagenUrl!,
-              height: 160,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const _SinFoto(),
-            )
-          else
-            const _SinFoto(),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.nombre, style: texto.titleMedium),
-                if (lugar.isNotEmpty) Text(lugar),
-                if (notas.isNotEmpty) Text(notas, style: texto.bodySmall),
-                const SizedBox(height: 8),
-                Text(
-                  s.precio != null
-                      ? 'Desde US\$ ${s.precio!.toStringAsFixed(2)} por noche'
-                      : 'Precio no disponible',
-                  style: texto.titleSmall,
-                ),
-              ],
+      child: InkWell(
+        onTap: () =>
+            Navigator.push(context, MaterialPageRoute(builder: (_) => DetalleScreen(servicio: s))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (s.imagenUrl != null)
+              Image.network(
+                s.imagenUrl!,
+                height: 160,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const _SinFoto(),
+              )
+            else
+              const _SinFoto(),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.nombre, style: texto.titleMedium),
+                  if (lugar.isNotEmpty) Text(lugar),
+                  if (notas.isNotEmpty) Text(notas, style: texto.bodySmall),
+                  const SizedBox(height: 8),
+                  Text(
+                    s.precio != null
+                        ? 'Desde US\$ ${s.precio!.toStringAsFixed(2)} por noche'
+                        : 'Precio no disponible',
+                    style: texto.titleSmall,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -166,26 +192,4 @@ class _SinFoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const SizedBox(height: 80, child: Center(child: Icon(Icons.image_not_supported)));
-}
-
-/// Estados vacío y error. Va dentro de la lista para que funcione el deslizar para actualizar.
-class _SinDatos extends StatelessWidget {
-  const _SinDatos(this.error, this.reintentar);
-
-  final String? error;
-  final VoidCallback reintentar;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(children: [
-        Icon(error != null ? Icons.cloud_off : Icons.inventory_2_outlined, size: 48),
-        const SizedBox(height: 12),
-        Text(error ?? 'No hay servicios disponibles', textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: reintentar, child: const Text('Reintentar')),
-      ]),
-    );
-  }
 }

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'providers/app_state_provider.dart';
 import 'screens/catalogo_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/mis_reservas_screen.dart';
 import 'services/api_service.dart';
 import 'services/dispositivo.dart';
 
@@ -27,10 +28,14 @@ class PosadaApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Posada EC',
         debugShowCheckedModeBanner: false,
+        locale: const Locale('es'),
+        supportedLocales: const [Locale('es')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E))),
         routes: {
           '/': (_) => const CatalogoScreen(),
           '/login': (_) => const LoginScreen(),
+          '/mis-reservas': (_) => const MisReservasScreen(),
         },
       ),
     );

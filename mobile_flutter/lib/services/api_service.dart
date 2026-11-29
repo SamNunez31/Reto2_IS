@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import '../config/api_config.dart';
+import '../models/alojamiento.dart';
 import '../models/json_utils.dart';
+import '../models/reserva_item.dart';
 import '../models/servicio_item.dart';
 import '../models/sesion.dart';
 
@@ -13,7 +15,8 @@ class ApiException implements Exception {
   final int status;
   final String mensaje;
   final String? code;
-  ApiException(this.status, this.mensaje, {this.code});
+  final String? retryAfter;
+  ApiException(this.status, this.mensaje, {this.code, this.retryAfter});
 
   @override
   String toString() => mensaje;
@@ -43,16 +46,37 @@ class ApiService {
   final String baseUrl;
   final http.Client _cliente;
 
-  Map<String, String> _cabeceras() => {
+  static const _booker = {'country': 'ec', 'platform': 'android'};
+
+  Map<String, String> _cabeceras({String? token, String? clave}) => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'X-Correlation-Id': _uuid.v4(),
         'X-Device-Fingerprint': huella,
+        if (token != null) 'Authorization': 'Bearer $token',
+        'Idempotency-Key': ?clave,
       };
 
-  Future<Map<String, dynamic>> _post(String ruta, Map<String, dynamic> cuerpo) async {
+  Future<Map<String, dynamic>> _post(
+    String ruta,
+    Map<String, dynamic>? cuerpo, {
+    String? token,
+    String? clave,
+    Duration espera = ApiConfig.timeoutLectura,
+  }) async {
     final res = await _cliente
-        .post(Uri.parse('$baseUrl$ruta'), headers: _cabeceras(), body: jsonEncode(cuerpo))
+        .post(
+          Uri.parse('$baseUrl$ruta'),
+          headers: _cabeceras(token: token, clave: clave),
+          body: cuerpo == null ? null : jsonEncode(cuerpo),
+        )
+        .timeout(espera);
+    return _decodificar(res);
+  }
+
+  Future<Map<String, dynamic>> _get(String ruta, {required String token}) async {
+    final res = await _cliente
+        .get(Uri.parse('$baseUrl$ruta'), headers: _cabeceras(token: token))
         .timeout(ApiConfig.timeoutLectura);
     return _decodificar(res);
   }
@@ -67,16 +91,18 @@ class ApiService {
     final ok = res.statusCode >= 200 && res.statusCode < 300;
     if (ok && json is Map) return toMapa(json);
     if (ok) throw ApiException(res.statusCode, 'El servidor respondió en un formato inesperado.');
-    throw _problema(res.statusCode, toMapa(json));
+    throw _problema(res, toMapa(json));
   }
 
-  ApiException _problema(int status, Map<String, dynamic> d) {
+  ApiException _problema(http.Response res, Map<String, dynamic> d) {
+    final status = res.statusCode;
     var mensaje = firstString(d, const ['detail', 'message', 'title']) ??
         'Error del servidor (HTTP $status).';
     for (final p in extraerLista(d['invalidParams'])) {
       mensaje += '\n${p['name']}: ${p['reason']}';
     }
-    return ApiException(status, mensaje, code: firstString(d, const ['code']));
+    return ApiException(status, mensaje,
+        code: firstString(d, const ['code']), retryAfter: res.headers['retry-after']);
   }
 
   /// POST /details sin ids: todos los alojamientos publicados, paginados.
@@ -97,6 +123,102 @@ class ApiService {
       }
     }
     return PaginaCatalogo(items, firstString(r, const ['next_page']));
+  }
+
+  ApiException _inesperado() =>
+      ApiException(200, 'El servidor respondió en un formato inesperado.');
+
+  Future<DetalleAlojamiento> getDetalle(int id) async {
+    final r = await _post('/details', {
+      'accommodations': [id],
+      'extras': ['description', 'photos', 'rooms', 'facilities', 'policies'],
+    });
+    if (r['data'] is! List) throw _inesperado();
+    final datos = extraerLista(r);
+    if (datos.isEmpty) throw ApiException(404, 'Este alojamiento ya no está publicado.');
+    return DetalleAlojamiento.fromJson(datos.first);
+  }
+
+  static Map<String, dynamic> _huespedes(int adultos, int habitaciones) =>
+      {'number_of_adults': adultos, 'number_of_rooms': habitaciones};
+
+  /// Fechas en formato YYYY-MM-DD. Lista vacía = sin cupo.
+  Future<List<Producto>> getDisponibilidad({
+    required int alojamientoId,
+    required String entrada,
+    required String salida,
+    required int adultos,
+    required int habitaciones,
+  }) async {
+    final r = await _post('/availability', {
+      'accommodation': alojamientoId,
+      'booker': _booker,
+      'checkin': entrada,
+      'checkout': salida,
+      'guests': _huespedes(adultos, habitaciones),
+    });
+    final productos = toMapa(r['data'])['products'];
+    if (productos is! List) throw _inesperado();
+    return [for (final p in extraerLista(productos)) Producto.fromJson(p)];
+  }
+
+  Future<Preview> previewOrden({
+    required String token,
+    required int alojamientoId,
+    required String productoId,
+    required int adultos,
+    required int habitaciones,
+  }) async {
+    final r = await _post(
+      '/orders/preview',
+      {
+        'accommodation_id': alojamientoId,
+        'product_id': productoId,
+        'guests': _huespedes(adultos, habitaciones),
+      },
+      token: token,
+      espera: ApiConfig.timeoutReserva,
+    );
+    final data = toMapa(r['data']);
+    final id = firstString(data, const ['order_preview_id']);
+    if (id == null) throw _inesperado();
+    return Preview(id, toDouble(data['total_price']));
+  }
+
+  /// La clave la gestiona IntentoReserva (ver intentos.dart).
+  Future<ReservaItem> crearOrden({
+    required String token,
+    required String clave,
+    required Map<String, dynamic> cuerpo,
+  }) async {
+    final r = await _post('/orders/create', cuerpo,
+        token: token, clave: clave, espera: ApiConfig.timeoutReserva);
+    final reserva = ReservaItem.fromJson(r);
+    if (reserva.id.isEmpty) throw _inesperado();
+    return reserva;
+  }
+
+  Future<List<ReservaItem>> misReservas(String token) async {
+    final r = await _get('/me/orders?limit=100&offset=0', token: token);
+    final items = toMapa(r['data'])['items'];
+    if (items is! List) throw _inesperado();
+    return [for (final j in extraerLista(items)) ReservaItem.fromJson(j)];
+  }
+
+  Future<Liquidacion> previewCancelacion(String token, String id) async {
+    final r = await _get('/orders/${Uri.encodeComponent(id)}/cancel-preview', token: token);
+    final data = toMapa(r['data']);
+    if (data.isEmpty) throw _inesperado();
+    return Liquidacion.fromJson(data);
+  }
+
+  Future<void> cancelarOrden({
+    required String token,
+    required String clave,
+    required String id,
+  }) async {
+    await _post('/orders/${Uri.encodeComponent(id)}/cancel', null,
+        token: token, clave: clave, espera: ApiConfig.timeoutReserva);
   }
 
   Future<Sesion> login(String email, String clave) =>

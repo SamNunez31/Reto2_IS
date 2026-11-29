@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/reserva_item.dart';
 import '../models/servicio_item.dart';
 import '../models/sesion.dart';
 import '../services/api_service.dart';
+import '../services/intentos.dart';
 
 class AppStateProvider extends ChangeNotifier {
   AppStateProvider({required this.api, required this.prefs}) {
@@ -63,8 +65,54 @@ class AppStateProvider extends ChangeNotifier {
 
   Future<void> cerrarSesion() async {
     _sesion = null;
+    reservas = [];
+    errorReservas = null;
+    cargandoReservas = false;
+    _versionReservas++;
+    _cancelaciones.clear();
     await prefs.remove(_claveSesion);
     notifyListeners();
+  }
+
+  /// Token vigente, o 401 para que la pantalla pida iniciar sesión.
+  String get token =>
+      sesion?.token ?? (throw ApiException(401, 'Tu sesión venció. Vuelve a ingresar.'));
+
+  // ---- Mis reservas ----
+  List<ReservaItem> reservas = [];
+  bool cargandoReservas = false;
+  String? errorReservas;
+  int _versionReservas = 0;
+  final _cancelaciones = <String, IntentoCancelacion>{};
+
+  Future<void> cargarReservas() async {
+    final version = ++_versionReservas;
+    cargandoReservas = true;
+    errorReservas = null;
+    notifyListeners();
+    try {
+      final lista = await api.misReservas(token);
+      // Una respuesta anterior a otra carga o a una cancelación no pisa el estado.
+      if (version != _versionReservas) return;
+      reservas = lista;
+      cargandoReservas = false;
+    } catch (e) {
+      if (version != _versionReservas) return;
+      if (e is ApiException && e.status == 401) await cerrarSesion();
+      errorReservas = mensajeDeError(e);
+      cargandoReservas = false;
+    }
+    notifyListeners();
+  }
+
+  /// Cancela, marca la reserva al instante y recarga lo que registró el servidor.
+  Future<void> cancelarReserva(String id) async {
+    final intento = _cancelaciones[id] ??= IntentoCancelacion(api: api, reservaId: id);
+    await intento.cancelar(token);
+    _cancelaciones.remove(id);
+    reservas = [for (final r in reservas) r.id == id ? r.cancelada() : r];
+    notifyListeners();
+    await cargarReservas();
   }
 
   // ---- Catálogo ----

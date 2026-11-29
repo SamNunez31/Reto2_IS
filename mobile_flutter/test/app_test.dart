@@ -116,7 +116,7 @@ void main() {
       return r.url.path.endsWith('/auth/login') ? sesion('USUARIO') : catalogo(['Uno']);
     });
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ingresar'));
+    await tester.tap(find.byTooltip('Ingresar'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('correo')), 'a@b.ec');
     await tester.enterText(find.byKey(const Key('clave')), 'Clave123');
@@ -137,7 +137,7 @@ void main() {
       return r.url.path.endsWith('/auth/login') ? sesion('ADMIN') : catalogo(['Uno']);
     });
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ingresar'));
+    await tester.tap(find.byTooltip('Ingresar'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('correo')), 'a@b.ec');
     await tester.enterText(find.byKey(const Key('clave')), 'Clave123');
@@ -155,7 +155,7 @@ void main() {
       return catalogo(['Uno']);
     });
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ingresar'));
+    await tester.tap(find.byTooltip('Ingresar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Crear una cuenta'));
     await tester.pumpAndSettle();

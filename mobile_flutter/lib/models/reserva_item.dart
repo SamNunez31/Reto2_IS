@@ -28,6 +28,22 @@ class ReservaItem {
     this.puedeCancelar = false,
   });
 
+  ReservaItem cancelada() => ReservaItem(
+        id: id,
+        codigo: codigo,
+        estado: 'CANCELADA',
+        nombre: nombre,
+        entrada: entrada,
+        salida: salida,
+        huespedes: huespedes,
+        total: total,
+        metodoPago: metodoPago,
+        estadoPago: estadoPago,
+      );
+
+  /// CANCELADA, RECHAZADA o EXPIRADA (o CANCELLED en OrderDetail).
+  bool get anulada => const {'CANCELADA', 'CANCELLED', 'RECHAZADA', 'EXPIRADA'}.contains(estado);
+
   factory ReservaItem.fromJson(Map<String, dynamic> json) {
     final aloj = toMapa(json['accommodation_details']);
     return ReservaItem(
