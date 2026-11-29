@@ -1,0 +1,44 @@
+# Entorno desechable para reproducir hallazgos del Reto 3. Solo localhost.
+# Nombres, puertos y proyecto propios: no toca los contenedores ni los volúmenes de desarrollo.
+name: posada-evidencia
+services:
+  postgres:
+    image: postgres:16
+    container_name: posada_evid_db
+    ports:
+      - '127.0.0.1:55433:5432'
+    environment:
+      POSTGRES_DB: posada_evid
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ../../database/01_esquema.sql:/docker-entrypoint-initdb.d/01.sql:ro
+      - ../../database/02_datos_demo.sql:/docker-entrypoint-initdb.d/02.sql:ro
+      - ../../database/03_integracion.sql:/docker-entrypoint-initdb.d/03.sql:ro
+      - ../../database/04_v2_integracion.sql:/docker-entrypoint-initdb.d/04.sql:ro
+      - ../../database/datos_catalogo_extra.sql:/docker-entrypoint-initdb.d/05.sql:ro
+      - ../../database/05_v2_checkin.sql:/docker-entrypoint-initdb.d/06.sql:ro
+      - ../../database/06_v2_clientes_checkin.sql:/docker-entrypoint-initdb.d/07.sql:ro
+      - ../../database/07_habitaciones_checkout.sql:/docker-entrypoint-initdb.d/08.sql:ro
+      - ../../database/08_cupo_salida_anticipada.sql:/docker-entrypoint-initdb.d/09.sql:ro
+      - ../../database/09_checkin_reservas_directas.sql:/docker-entrypoint-initdb.d/10.sql:ro
+      - ../../database/10_evento_procesado.sql:/docker-entrypoint-initdb.d/11.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d posada_evid']
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: posada_evid_rabbit
+    ports:
+      - '127.0.0.1:55673:5672'
+      - '127.0.0.1:55674:15672'
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
+      interval: 5s
+      timeout: 10s
+      retries: 30
