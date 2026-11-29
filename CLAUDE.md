@@ -56,13 +56,13 @@ En Windows sin Chrome instalado, antes de `ng test`:
 ### Base de datos
 
 ```bash
-docker compose up -d       # booking_db_container (postgres:16) + scripts iniciales de database/
+docker compose up -d       # posada_reto2_db (postgres:16) + scripts iniciales de database/
 docker compose down -v     # borra el volumen pgdata y recrea todo al volver a subir
 docker compose -f docker-compose.microservicios.yml up -d   # Kong + los 4 servicios + postgres
 ```
 
 Aplicar un script suelto al contenedor (PowerShell):
-`Get-Content database\<archivo>.sql -Raw | docker exec -i booking_db_container psql -U postgres -d booking_db -v ON_ERROR_STOP=1`
+`Get-Content database\<archivo>.sql -Raw | docker exec -i posada_reto2_db psql -U postgres -d booking_db -v ON_ERROR_STOP=1`
 
 ## Arquitectura
 
@@ -106,7 +106,7 @@ Angular 19 standalone, componentes cargados con `loadComponent`/`loadChildren` e
 
 ## Base de datos
 
-`database/` son scripts SQL **ya ejecutados** en Supabase y aplicados a mano; no hay herramienta de migraciones. Los numerados (`01_`…`09_`) son el orden de creación; `migracion_*.sql` y `datos_*.sql` son parches posteriores que deben ser **idempotentes y envueltos en una transacción**. Al crear uno nuevo, seguir esa convención y documentar en el README en qué orden se aplica sobre una BD existente.
+`database/` son scripts SQL **ya ejecutados** en Supabase y aplicados a mano; no hay herramienta de migraciones. Los numerados (`01_`…`10_`) son el orden de creación; `migracion_*.sql` y `datos_*.sql` son parches posteriores que deben ser **idempotentes y envueltos en una transacción**. Al crear uno nuevo, seguir esa convención y documentar en el README en qué orden se aplica sobre una BD existente.
 
 ## CI
 
