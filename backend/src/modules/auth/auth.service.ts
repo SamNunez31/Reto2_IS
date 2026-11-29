@@ -86,7 +86,7 @@ export class AuthService {
     return this.crearSesion(fila);
   }
 
-  /** Siempre responde lo mismo. Fuera de producción devuelve el enlace (correo simulado). */
+  /** Responde lo mismo exista o no la cuenta, salvo en desarrollo, donde devuelve el enlace (correo simulado). */
   async olvideClave(dto: ForgotPasswordDto): Promise<{ enlace_simulado?: string }> {
     const fila = await this.db.uno<{ id: string }>(`SELECT id FROM usuario WHERE email = $1 AND activo`, [dto.email]);
     if (!fila) {
@@ -101,7 +101,9 @@ export class AuthService {
        VALUES ($1, 'RECUPERAR_CLAVE', $2, now() + interval '30 minutes')`,
       [fila.id, this.sha256(token)],
     );
-    if (this.config.get<string>('APP_ENV') === 'production') return {};
+    // Falla cerrado: el token solo viaja en la respuesta en desarrollo declarado
+    const desarrollo = this.config.get<string>('APP_ENV') === 'development' && this.config.get<string>('NODE_ENV') !== 'production';
+    if (!desarrollo) return {};
     return { enlace_simulado: `${this.config.get<string>('PUBLIC_WEB_URL')}/restablecer-clave?token=${token}` };
   }
 
