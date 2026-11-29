@@ -313,7 +313,7 @@ Los riesgos principales son de **ciclo de vida de la sesión** (un token sigue v
 | Severidad | Nº | Resumen |
 |---|---|---|
 | Crítico | 0 | — |
-| Alto | 2 | JWT no se revalida (usuario desactivado o con rol cambiado conserva acceso hasta 30 min); cuentas demo con clave pública `Demo1234!` (incluye ADMIN) |
+| Alto | 2 | JWT no se revalida (usuario desactivado o con rol cambiado conserva acceso hasta 30 min); cuentas demo con clave pública (incluye ADMIN). Las credenciales de las cuentas de demostración se entregan por separado. |
 | Medio | 7 | Sin CI/CD; lógica SQL sin pruebas de integración; frontend sin CSP; BD con rol que omite RLS; URL de webhooks sin filtro anti-SSRF (latente); dependencias con avisos; disponibilidad (Render free + jobs en el mismo proceso) |
 | Bajo | 8 | Swagger público; enumeración de correos al registrar y por tiempo en recuperación; JWT en `sessionStorage`; reset no cierra sesiones; sin bloqueo de cuenta; rate limit en memoria; credenciales dev en compose; documentación con cifras inconsistentes |
 
@@ -348,9 +348,9 @@ Ninguno. No se encontró inyección SQL, secretos en el repositorio ni ruta sin 
 #### BE-A2 — Cuentas demo con contraseña conocida y pública, incluida la de ADMIN
 
 **Evidencia:**
-- `database/02_datos_demo.sql:3` → “Contraseña de TODAS las cuentas demo: Demo1234!”; `:15` crea los usuarios con `crypt('Demo1234!', …)`.
-- `database/02_datos_demo.sql:17` → cuenta `admin.plataforma@gmail.com` con rol `ADMIN`.
-- Las credenciales aparecen también en la documentación del repositorio.
+- `database/02_datos_demo.sql:3` → una sola contraseña para todas las cuentas demo; `:15` crea los usuarios con `crypt(…)`.
+- `database/02_datos_demo.sql:17` → cuenta del administrador con rol `ADMIN`.
+- Las credenciales de las cuentas de demostración se entregan por separado.
 
 **Riesgo:** si el script de datos demo se ejecutó en la base de producción (Supabase), cualquiera que lea el repositorio puede entrar como administrador. **A verificar:** si la base desplegada contiene esos usuarios con esa clave.
 

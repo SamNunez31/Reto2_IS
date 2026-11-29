@@ -92,8 +92,8 @@ Frontend: `src/environments/environment.ts` → `apiUrl` con la URL del backend 
 | backend | `npm run contract:check` | compara rutas/métodos del YAML con el OpenAPI generado; falla si falta alguna |
 | frontend | `npm start` / `npm run build` / `npm test` | desarrollo / producción / pruebas |
 
-## Cuentas demo (clave `Demo1234!`)
-- ADMIN (operador de Posada EC): `admin.plataforma@gmail.com`
+## Cuentas demo
+Las credenciales de las cuentas de demostración se entregan por separado.
 - Huéspedes: `sofia.ruiz@gmail.com`, `mateo.cevallos@hotmail.com`, `lucia.andrade@gmail.com`, `andres.naranjo@hotmail.com`
 - Dueños históricos de los alojamientos demo (cuentas de huésped; ya no publican): `ana.paredes@gmail.com`, `bruno.salazar@hotmail.com`, `carla.mendoza@gmail.com`, `diego.torres@hotmail.com`, `elena.villacis@gmail.com`
 
