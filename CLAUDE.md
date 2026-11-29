@@ -57,7 +57,7 @@ En Windows sin Chrome instalado, antes de `ng test`:
 
 ```bash
 docker compose up -d       # posada_reto2_db (postgres:16) + scripts iniciales de database/
-docker compose down -v     # borra el volumen pgdata y recrea todo al volver a subir
+docker compose down -v     # borra el volumen pgdata_reto2 y recrea todo al volver a subir
 docker compose -f docker-compose.microservicios.yml up -d   # Kong + los 4 servicios + postgres
 ```
 
