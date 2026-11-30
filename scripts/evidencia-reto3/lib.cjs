@@ -153,9 +153,9 @@ async function gestion(metodo, ruta, cuerpo) {
 }
 
 /** Acumula la salida y la guarda en docs/evidencias/. */
-function informe(archivo, titulo) {
+function informe(archivo, titulo, momento = 'Antes de corregir') {
   const commit = execFileSync('git', ['-C', RAIZ, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
-  const l = [`# ${titulo}`, '', `Antes de corregir. Commit \`${commit}\` · ${new Date().toISOString()} · entorno local desechable (\`scripts/evidencia-reto3/docker-compose.evidencia.yml\`), Booking simulado.`, ''];
+  const l = [`# ${titulo}`, '', `${momento}. Commit \`${commit}\` · ${new Date().toISOString()} · entorno local desechable (\`scripts/evidencia-reto3/docker-compose.evidencia.yml\`), Booking simulado.`, ''];
   const escribir = (x = '') => { l.push(x); console.log(x); };
   return {
     escribir,
