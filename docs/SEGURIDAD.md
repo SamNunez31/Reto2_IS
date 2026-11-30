@@ -35,6 +35,13 @@ Mi recomendación: probar A en un entorno aparte; si vuelve a fallar, B con un s
 
 Prueba directa: `GET /api/v1/me/orders` sin token devolvió **401** tanto en `posada-reservations` (directo) como por `posada-gateway`. El servicio responde sin pasar por Kong, por lo que se saltan sus límites (240/min por IP y 200 KB). La autenticación sí se aplica en el servicio, así que no hay acceso sin credenciales a datos protegidos.
 
+### Prueba de `internal` en `posada-integration` (2026-11-30, Cloud Shell)
+
+1. Cambio de ingress a `internal` sin tocar el gateway: Azure devolvió `external: false` y el mismo `fqdn` de antes (sin `.internal.`). Por gateway, `GET /api/v1/webhooks` dio **404** con `via: kong` y `x-kong-upstream-latency: 2`, sin `x-service-name`; directo al servicio, 404 `{"error":"Not found"}` también sin `x-service-name`. El control (`posada-reservations` directo) dio 401 con `x-service-name: posada-reservations`. Conclusión: Kong llegó a Azure, pero no al servicio; el nombre público dejó de servir.
+2. Segundo intento con `UPSTREAM_INTEGRATION=https://posada-integration.internal.<dominio>`: **404** tras 40 s y tras 70 s. Se revirtió solo y volvió a `OK` (401 con `x-service-name: posada-integration`).
+
+Resultado: con esta configuración del entorno, `internal` no es alcanzable por el gateway ni con el nombre público ni con `.internal.`. La causa no está demostrada (no se probó el nombre corto `http://posada-integration` ni se revisó el tipo de entorno). La ruta de `integration` estuvo con 404 por el gateway unos minutos en cada intento.
+
 ## 4. Lo que tienes que comprobar tú
 
 1. ~~Ingress real y llamada directa~~: hecho el 2026-11-30 (ver 3.1). Falta probar `internal` en un servicio (`posada-integration`) con reversión.
