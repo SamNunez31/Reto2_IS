@@ -6,6 +6,7 @@ import { CorrelationId, Public, Scopes, UsuarioActual, UsuarioToken } from '../.
 import { IdempotencyKeyGuard } from '../../common/guards/idempotency-key.guard';
 import { DeprecacionInterceptor } from '../../common/http/deprecacion.interceptor';
 import { HeaderFingerprint } from '../../common/http/fingerprint.decorator';
+import { NegociacionInterceptor, Representacion } from '../../common/http/negociacion.interceptor';
 import { Idempotente, IdempotenciaInterceptor } from '../../common/idempotencia/idempotencia.interceptor';
 import { invalido } from '../../common/problem/problem';
 import {
@@ -199,10 +200,12 @@ export class AlojamientosController {
   }
 
   @Get('orders/:orderId')
+  @Representacion('orden')
+  @UseInterceptors(NegociacionInterceptor)
   @Scopes('alojamientos:read')
   @ApiTags('Gestión de Órdenes (Reservas)')
   @ApiSecurity('OAuth2Security', ['alojamientos:read'])
-  @ApiOperation({ summary: 'Obtener detalles de la orden' })
+  @ApiOperation({ summary: 'Obtener detalles de la orden', description: 'Negociación de contenido por `Accept`: `application/json` (por defecto), `application/hal+json` (enlaces HAL) o `application/ld+json` (schema.org LodgingReservation). Otro tipo → 406.' })
   @ApiParam({ name: 'orderId', type: 'string', format: 'uuid' })
   @ApiOkResponse({ type: OrderDetail, description: 'Detalles completos de la orden' })
   @ApiResponse(ERR_404)

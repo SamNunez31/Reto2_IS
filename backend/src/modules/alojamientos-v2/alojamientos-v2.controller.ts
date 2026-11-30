@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Post, Put, Query, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import { elegirTipo, NegociacionInterceptor, Representacion } from '../../common/http/negociacion.interceptor';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { createHash } from 'crypto';
@@ -268,8 +269,10 @@ export class AlojamientosV2Controller {
   /** Ficha pública del alojamiento (HTL-<codigo> o UUID). Va al final: rutas dinámicas. */
   @Get(':id')
   @Public()
+  @Representacion('alojamiento')
+  @UseInterceptors(NegociacionInterceptor)
   async detalle(@Param('id') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown> | undefined> {
-    return this.conEtag(await this.servicio.detalleAlojamiento(id), req, res);
+    return this.conEtag(await this.servicio.detalleAlojamiento(id), req, res, this.varianteEtag(req));
   }
 
   @Get(':id/habitaciones')
@@ -296,9 +299,16 @@ export class AlojamientosV2Controller {
     return this.servicio.crearResena(id, body, usuario);
   }
 
+  /** Variante negociada para el ETag; el JSON plano no añade nada (ETag igual que antes). */
+  private varianteEtag(req: Request): string {
+    const t = elegirTipo(req.header('accept'));
+    return t && t !== 'application/json' ? t : '';
+  }
+
   /** ETag débil de lectura pública: 304 si el cliente ya tiene la misma versión. */
-  private conEtag<T>(cuerpo: T, req: Request, res: Response): T | undefined {
-    const etag = `"${createHash('md5').update(JSON.stringify(cuerpo)).digest('hex')}"`;
+  private conEtag<T>(cuerpo: T, req: Request, res: Response, variante = ''): T | undefined {
+    // La variante (tipo de representación negociado) entra en el hash: JSON y JSON-LD no comparten ETag.
+    const etag = `"${createHash('md5').update(JSON.stringify(cuerpo) + variante).digest('hex')}"`;
     res.setHeader('ETag', etag);
     if (req.header('if-none-match') === etag) {
       res.status(HttpStatus.NOT_MODIFIED);
