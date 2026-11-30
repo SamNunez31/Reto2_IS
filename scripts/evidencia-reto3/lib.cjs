@@ -24,12 +24,12 @@ const JWT_SECRET = crypto.randomBytes(48).toString('hex');
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-/** Borra y vuelve a crear SOLO los contenedores del proyecto posada-evidencia. */
+/** Recrea SOLO los contenedores del proyecto posada-evidencia (BD y broker vacíos). */
 function entornoNuevo() {
-  docker('compose', '-f', COMPOSE, 'down', '-v');
+  docker('compose', '-f', COMPOSE, 'down'); // sin -v: no se borra ningún volumen (Postgres es tmpfs)
   docker('compose', '-f', COMPOSE, 'up', '-d', '--wait');
 }
-const apagarEntorno = () => docker('compose', '-f', COMPOSE, 'down', '-v');
+const apagarEntorno = () => docker('compose', '-f', COMPOSE, 'stop');
 
 async function bd() {
   const c = new Client({ connectionString: DB_URL });
