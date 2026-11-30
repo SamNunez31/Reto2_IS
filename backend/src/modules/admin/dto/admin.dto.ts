@@ -70,3 +70,8 @@ export class CerrarImpuestoDto {
 export class FiltroEventosDto extends PaginacionDto {
   @IsOptional() @IsString() @MaxLength(60) tipo?: string;
 }
+
+export class ReprocesarDlqDto {
+  /** Cuántos mensajes devolver a la cola principal en esta llamada (1 a 500; por defecto 100). */
+  @IsOptional() @IsInt() @Min(1) @Max(500) limite: number = 100;
+}

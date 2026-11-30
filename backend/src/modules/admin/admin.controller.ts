@@ -4,10 +4,11 @@ import { Roles, UsuarioActual, UsuarioToken } from '../../common/auth/decorators
 import { listado, Listado, ok, RespuestaApi } from '../../common/http/respuestas';
 import { invalido } from '../../common/problem/problem';
 import { JobsService, ResultadoJob } from '../jobs/jobs.service';
+import { EstadoEventos, OperacionEventos } from '../jobs/operacion-eventos';
 import { AdminService } from './admin.service';
 import {
   AmenidadDto, CerrarImpuestoDto, CiudadDto, CrearUsuarioDto, EstadoAlojamientoDto, EstadoUsuarioDto, FiltroAlojamientosDto,
-  FiltroEventosDto, FiltroUsuariosDto, ImpuestoDto, RolUsuarioDto,
+  FiltroEventosDto, FiltroUsuariosDto, ImpuestoDto, ReprocesarDlqDto, RolUsuarioDto,
 } from './dto/admin.dto';
 
 type Fila = Record<string, unknown>;
@@ -26,6 +27,7 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly jobs: JobsService,
+    private readonly operacion: OperacionEventos,
   ) {}
 
   @Get('indicators')
@@ -122,6 +124,30 @@ export class AdminController {
   @ApiOperation({ summary: 'Eventos de negocio (outbox)' })
   async eventos(@Query() f: FiltroEventosDto): Promise<RespuestaApi<Listado<Fila>>> {
     return paginado(await this.admin.eventos(f));
+  }
+
+  @Get('events/status')
+  @ApiOperation({ summary: 'Estado del flujo de eventos: outbox pendiente o en cuarentena y mensajes en cada DLQ' })
+  async estadoEventos(): Promise<RespuestaApi<EstadoEventos>> {
+    return ok(await this.operacion.estado());
+  }
+
+  @Post('events/dlq/:consumidor/replay')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Reprocesar la DLQ de un consumidor (auditoria, notificaciones, stock): devuelve hasta `limite` mensajes a su cola' })
+  async reprocesarDlq(
+    @Param('consumidor') consumidor: string,
+    @Body() dto: ReprocesarDlqDto,
+    @UsuarioActual() u: UsuarioToken,
+  ): Promise<RespuestaApi<{ consumidor: string; reprocesados: number; restantes: number }>> {
+    return ok(await this.operacion.reprocesarDlq(consumidor, dto.limite, u.sub), 'DLQ reprocesada');
+  }
+
+  @Post('events/outbox/retry')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Sacar de cuarentena los eventos del outbox que superaron el tope de intentos' })
+  async reactivarOutbox(@UsuarioActual() u: UsuarioToken): Promise<RespuestaApi<{ reactivados: number }>> {
+    return ok(await this.operacion.reactivarOutbox(u.sub), 'Eventos reactivados');
   }
 
   @Post('jobs/:nombre/ejecutar')

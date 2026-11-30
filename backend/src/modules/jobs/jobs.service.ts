@@ -7,6 +7,7 @@ import { Consulta, DbService } from '../../database/db.service';
 import { NotificadorCheckin } from '../integracion/notificador-checkin';
 import { NotificadorCheckout } from '../integracion/notificador-checkout';
 import { BusEventos, esErrorDeInfraestructura, EventoNegocio } from './bus-eventos';
+import { OperacionEventos } from './operacion-eventos';
 
 export const JOBS = ['completar-estancias', 'publicar-outbox', 'purgar-idempotencia', 'notificar-checkin'] as const;
 export type NombreJob = (typeof JOBS)[number];
@@ -45,6 +46,7 @@ export class JobsService {
     private readonly bus: BusEventos,
     private readonly checkin: NotificadorCheckin,
     private readonly checkout: NotificadorCheckout,
+    private readonly operacion: OperacionEventos,
     config: ConfigService,
   ) {
     // Reto 2: los jobs (outbox, completar estancias) solo corren en el servicio de integración o en el monolito
@@ -65,6 +67,17 @@ export class JobsService {
   @Cron(CronExpression.EVERY_30_SECONDS)
   checkinProgramado(): Promise<void> {
     return this.programado('notificar-checkin');
+  }
+
+  /** Alerta de la DLQ y del outbox en cuarentena: solo lee y registra (gauges y logs de error), por eso no necesita bloqueo. */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async vigilanciaProgramada(): Promise<void> {
+    if (!this.habilitados) return;
+    try {
+      await this.operacion.vigilar();
+    } catch (e) {
+      logJson('error', 'vigilancia_eventos_fallida', { error: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)

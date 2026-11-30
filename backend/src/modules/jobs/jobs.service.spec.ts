@@ -6,7 +6,7 @@ const ev = (id: number): EventoNegocio => ({
 });
 
 /** BD y bus falsos: `q` registra el SQL; `fallos` indica qué eventos fallan al publicarse y con qué error. */
-function crear(eventos: EventoNegocio[], fallos: Record<number, Error> = {}) {
+function crear(eventos: EventoNegocio[], fallos: Record<number, Error> = {}, vigilar: jest.Mock = jest.fn()) {
   const consultas: { sql: string; params?: unknown[] }[] = [];
   const q = jest.fn(async (sql: string, params?: unknown[]) => {
     consultas.push({ sql, params });
@@ -17,8 +17,8 @@ function crear(eventos: EventoNegocio[], fallos: Record<number, Error> = {}) {
   const db = { transaccion: jest.fn(async (fn: (q: unknown) => unknown) => fn(q)) };
   const bus = { publicar: jest.fn(async (e: EventoNegocio) => { if (fallos[e.id]) throw fallos[e.id]; }) };
   const config = { get: () => undefined };
-  const svc = new JobsService(db as never, bus as never, {} as never, {} as never, config as never);
-  return { svc, consultas, bus };
+  const svc = new JobsService(db as never, bus as never, {} as never, {} as never, { vigilar } as never, config as never);
+  return { svc, consultas, bus, vigilar };
 }
 const marcas = <T extends { sql: string }>(c: T[]) => c.filter((x) => x.sql.includes('UPDATE evento_outbox'));
 
@@ -100,5 +100,26 @@ describe('JobsService.publicar-outbox con tope de intentos', () => {
     const { svc, consultas } = crear([ev(1)], { 1: new Error('x'.repeat(2000)) });
     await svc.ejecutar('publicar-outbox');
     expect((marcas(consultas)[0].params as unknown[])[1]).toHaveLength(500);
+  });
+});
+
+describe('JobsService.vigilanciaProgramada (alerta de la DLQ)', () => {
+  it('cada corrida pide a OperacionEventos que vigile', async () => {
+    const { svc, vigilar } = crear([]);
+    await svc.vigilanciaProgramada();
+    expect(vigilar).toHaveBeenCalledTimes(1);
+  });
+
+  it('un fallo al vigilar se registra y no tumba el cron', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { svc } = crear([], {}, jest.fn().mockRejectedValue(new Error('BD caída')));
+    await expect(svc.vigilanciaProgramada()).resolves.toBeUndefined();
+  });
+
+  it('en un servicio que no es integration no hace nada', async () => {
+    process.env.SERVICE_ROLE = 'catalog';
+    const { svc, vigilar } = crear([]);
+    await svc.vigilanciaProgramada();
+    expect(vigilar).not.toHaveBeenCalled();
   });
 });
