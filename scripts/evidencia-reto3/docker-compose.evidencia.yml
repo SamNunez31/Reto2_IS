@@ -25,6 +25,7 @@ services:
       - ../../database/08_cupo_salida_anticipada.sql:/docker-entrypoint-initdb.d/09.sql:ro
       - ../../database/09_checkin_reservas_directas.sql:/docker-entrypoint-initdb.d/10.sql:ro
       - ../../database/10_evento_procesado.sql:/docker-entrypoint-initdb.d/11.sql:ro
+      - ../../database/migracion_outbox_tope.sql:/docker-entrypoint-initdb.d/12.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d posada_evid']
       interval: 2s

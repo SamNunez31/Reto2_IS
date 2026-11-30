@@ -62,6 +62,8 @@ foreach ($f in 'migracion_admin_dueno','migracion_sin_reportes','datos_modo_inme
 
 **Limpieza del 2026-10-06 (BD creada antes de esa fecha):** ejecuta una vez, en este orden: `datos_sin_pendientes.sql` (las reservas PENDIENTE del antiguo flujo por solicitud pasan a EXPIRADA) → `datos_iva_feriados.sql` (el IVA reducido de los feriados depende solo de sus fechas) → `datos_tipos_alojamiento.sql` (deja 5 tipos y reasigna los alojamientos de los tipos eliminados). Mismo comando que arriba con esos nombres. Una BD nueva creada con `01`→`02`→`03` ya queda así.
 
+**Tope de intentos del outbox (hallazgo 5):** ejecuta una vez `migracion_outbox_tope.sql` (añade 3 columnas a `evento_outbox`; idempotente, en una transacción; no cambia el número de tablas). Aplícala en Docker y en Supabase **antes** de desplegar el backend nuevo. Con `docker compose down -v` se crea sola.
+
 **Sin aeropuertos (2026-10-06):** ejecuta una vez `migracion_sin_aeropuertos.sql` (borra las tablas `aeropuerto` y `alojamiento_aeropuerto` y recrea `fn_buscar_alojamientos` sin filtros de aeropuerto; idempotente, en una transacción; deja 25 tablas). En Supabase: SQL Editor, pegar el archivo completo **antes** de desplegar el backend nuevo (el backend nuevo espera 25 tablas). En Docker:
 ```powershell
 Get-Content database\migracion_sin_aeropuertos.sql -Raw | docker exec -i booking_db_container psql -U postgres -d booking_db -v ON_ERROR_STOP=1

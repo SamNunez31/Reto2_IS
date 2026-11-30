@@ -37,6 +37,13 @@ Consumidores: `auditoria` (todos los eventos) y `notificaciones` (eventos de res
 - **Reconexión automática** de amqplib; al reconectar se vuelve a declarar la topología y a consumir.
 - **Trazabilidad**: `messageId` = id del evento, `correlationId` = correlación de la petición original.
 
+## Operar la DLQ y el outbox (ADMIN)
+
+- `GET /api/v1/admin/events/status`: eventos pendientes y en cuarentena del outbox, y mensajes en cada `q.posada.<c>.dlq`.
+- `POST /api/v1/admin/events/dlq/{consumidor}/replay` (`auditoria`, `notificaciones` o `stock`; cuerpo opcional `{"limite": 100}`): devuelve esos mensajes a la cola principal con los intentos en 0. Solo avanza el ack cuando RabbitMQ confirmó el reenvío.
+- `POST /api/v1/admin/events/outbox/retry`: saca de cuarentena los eventos que superaron `OUTBOX_MAX_INTENTOS` (5). Requiere `database/migracion_outbox_tope.sql`.
+- Alerta: cada minuto `integration` escribe `dlq_con_mensajes` / `outbox_con_fallidos` (nivel `error`) y publica `posada_dlq_mensajes`, `posada_outbox_pendientes`, `posada_outbox_fallidos` en `/metrics`. Para recibir un correo se crea en Azure Monitor una regla de alerta de log sobre `"msg":"dlq_con_mensajes"`.
+
 ## Cómo ejecutarlo
 
 ```bash
