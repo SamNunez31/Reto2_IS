@@ -11,6 +11,13 @@ interface Serie { conteo: number; suma: number; buckets: number[] }
 const series = new Map<string, Serie>(); // clave = metodo|ruta|clase_status
 const inicio = Date.now();
 
+/** Gauges fijados desde el código (p. ej. mensajes en la DLQ). Clave = nombre + etiquetas; el último valor gana. */
+const gauges = new Map<string, { nombre: string; etiquetas: Record<string, string>; valor: number }>();
+
+export function fijarGauge(nombre: string, etiquetas: Record<string, string>, valor: number): void {
+  gauges.set(`${nombre}|${JSON.stringify(etiquetas)}`, { nombre, etiquetas, valor });
+}
+
 function claseStatus(s: number): string {
   return `${Math.floor(s / 100)}xx`;
 }
@@ -55,6 +62,15 @@ export function renderizarMetricas(): string {
   const mem = process.memoryUsage();
   l.push('# TYPE posada_process_resident_memory_bytes gauge', `posada_process_resident_memory_bytes{servicio="${rol}"} ${mem.rss}`);
   l.push('# TYPE posada_process_uptime_seconds gauge', `posada_process_uptime_seconds{servicio="${rol}"} ${Math.round((Date.now() - inicio) / 1000)}`);
+  const tipos = new Set<string>();
+  for (const g of gauges.values()) {
+    if (!tipos.has(g.nombre)) {
+      tipos.add(g.nombre);
+      l.push(`# TYPE ${g.nombre} gauge`);
+    }
+    const et = [`servicio="${rol}"`, ...Object.entries(g.etiquetas).map(([k, v]) => `${k}="${v}"`)].join(',');
+    l.push(`${g.nombre}{${et}} ${g.valor}`);
+  }
   return l.join('\n') + '\n';
 }
 
