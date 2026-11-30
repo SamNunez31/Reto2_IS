@@ -165,14 +165,10 @@ export class StockGrpcService implements OnModuleInit {
   async mensajesDeRango(unidadId: string, entrada: string, salida: string): Promise<StockUpdateMessage[]> {
     const filas = await this.db.query<{ item: string; fecha: string; libres: number; hora: string }>(
       `SELECT 'HTL-' || a.codigo || ':' || u.codigo_tipo AS item, n::date::text AS fecha, a.hora_checkin::text AS hora,
-              GREATEST(COALESCE(c.cantidad_a_la_venta, u.cantidad)
-                - COALESCE((SELECT sum(d.cantidad) FROM reserva_detalle d JOIN reserva r ON r.id = d.reserva_id
-                             WHERE d.unidad_id = u.id AND r.estado IN ('PENDIENTE','CONFIRMADA','COMPLETADA')
-                               AND r.fecha_entrada <= n::date AND r.fecha_salida > n::date), 0), 0)::int AS libres
+              fn_cupo_unidad(u.id, n::date, n::date + 1)::int AS libres
          FROM unidad_alojamiento u
          JOIN alojamiento a ON a.id = u.alojamiento_id
         CROSS JOIN generate_series($2::date, $3::date - 1, interval '1 day') n
-         LEFT JOIN calendario_unidad c ON c.unidad_id = u.id AND c.fecha = n::date
         WHERE u.id = $1 ORDER BY n`,
       [unidadId, entrada, salida],
     );

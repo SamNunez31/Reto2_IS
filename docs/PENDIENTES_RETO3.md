@@ -29,6 +29,7 @@ Estado al 30-nov-2026. Rama de trabajo: `feature/pipeline-reporte` (cadena: resi
 
 10. **Probar el pipeline contra la API desplegada:** `npm run pipeline:reporte` con `PIPELINE_API_BASE`, `PIPELINE_API_TOKEN` y `DATABASE_URL`; revisar `pipeline_ocupacion`, `pipeline_dead_letter` y el evento en RabbitMQ. Guarda capturas.
 11. **Probar el fallback:** con el backend local, detener Postgres (`docker stop posada_reto2_db`) después de una consulta de catálogo y repetirla: debe volver con `degradado: true`; sin consulta previa, 503. Guarda capturas.
+12. **Verificar el cupo hacia Booking (D-11):** con Docker, reservar una habitación, hacer check-out anticipado y marcar otra `EN_PREPARACION`; comparar `available_units` enviado (`npm run stock:falso`) con `fn_cupo_unidad`. Guarda capturas del antes (rama anterior) y el después.
 
 ## C. Entregables por escribir
 

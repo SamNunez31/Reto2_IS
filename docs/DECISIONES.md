@@ -95,3 +95,10 @@ Decisiones ya tomadas al inicio del Reto 3.
 - **Límites:** la copia vive en la memoria de cada réplica (tras un reinicio o en otra réplica puede no existir, y entonces es 503); no cubre fallos de Booking (el catálogo no lo llama); el JSON-LD y HAL conservan `degradado` solo si el cliente pide JSON o HAL, pero `X-Degradado` va siempre.
 - **Contrato:** aditivo (campos y cabecera nuevos, 503 documentado aquí). No se regeneró el OpenAPI.
 - **Verificado:** pruebas unitarias y una prueba con servidor HTTP real de Nest (cabeceras y 503). No se probó con una BD caída de verdad.
+
+## D-11. El stock hacia Booking usa la misma regla de cupo que el catálogo
+
+- **Hallazgo:** `StockGrpcService.mensajesDeRango` recalculaba el cupo con una consulta propia (`cantidad_a_la_venta` menos reservas vivas). Era la versión inicial de `fn_cupo_unidad`. Las migraciones `07` y `08` la ampliaron (habitaciones `EN_PREPARACION` y noches liberadas por salida anticipada) y la copia en línea quedó atrás: Booking podía ver más cupo del que el catálogo vende.
+- **Decisión:** el cupo de cada noche sale de `fn_cupo_unidad(unidad, noche, noche + 1)`. La regla vive solo en la base de datos.
+- **Revisión de `integracion/` y `stock-grpc/`:** fuera de ese cálculo no hay reglas de negocio (precios, tarifas, estados); solo traducen y reintentan. Por eso no se crea un tipo canónico nuevo: `aMensajeStock` ya es el adaptador puro del cupo.
+- **Verificado:** prueba unitaria (la consulta delega en `fn_cupo_unidad`). **No verificado con BD real:** falta reservar, hacer check-out anticipado y comparar el stock enviado con el catálogo (anotado en `docs/PENDIENTES_RETO3.md`).

@@ -201,3 +201,21 @@ describe('Stock: la correlación viaja a Booking', () => {
     expect(cabeceras()).not.toHaveProperty('traceparent');
   });
 });
+
+describe('Stock: el cupo que ve Booking sale de la misma regla que vende el catálogo', () => {
+  it('mensajesDeRango delega el cupo en fn_cupo_unidad y no lo recalcula en línea', async () => {
+    const consultas: string[] = [];
+    const db = {
+      query: async (sql: string) => {
+        consultas.push(sql);
+        return [{ item: 'HTL-1001:DOBLE', fecha: '2027-01-10', libres: 1, hora: '14:00:00' }];
+      },
+    } as unknown as DbService;
+    const bus = { suscribir: () => undefined } as unknown as BusEventos;
+    const mensajes = await new StockGrpcService(db, bus).mensajesDeRango('u-1', '2027-01-10', '2027-01-11');
+    expect(mensajes).toHaveLength(1);
+    // La copia en línea ignoraba la salida anticipada y las habitaciones EN_PREPARACION (database/08): Booking veía más cupo del real.
+    expect(consultas[0]).toContain('fn_cupo_unidad(');
+    expect(consultas[0]).not.toContain('cantidad_a_la_venta');
+  });
+});
