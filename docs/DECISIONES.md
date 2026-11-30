@@ -9,6 +9,7 @@ Decisiones ya tomadas al inicio del Reto 3.
 - **Objetivo:** volver a ingress `internal` o, si no es viable, exigir `SERVICE_API_KEY` en cada servicio.
 - **Revisión:** Fase 4. **Estado verificado el 2026-11-30:** los cuatro servicios siguen en `external` (ver `docs/SEGURIDAD.md` §3.1); la decisión sigue abierta.
 - **Causa de la regresión del ingress internal:** no demostrada.
+- **Defensa añadida (2026-11-30):** secreto compartido `GATEWAY_SHARED_SECRET`. Kong inyecta `X-Gateway-Secret` y cada servicio rechaza con 401 lo que no lo trae (`gateway-secreto.ts`; exentas `/health` y `/metrics`). Implementado y probado en código; **pendiente de desplegar** en Azure en el orden de `docs/SEGURIDAD.md` §5.
 - **Estado en el repositorio:** `scripts/desplegar-microservicios-azure.sh` todavía despliega identity, catalog, reservations e integration con `--ingress internal` (el gateway, `external`). El script no refleja esta medida.
 
 ## D-02. Una sola imagen Docker desplegada como 4 roles

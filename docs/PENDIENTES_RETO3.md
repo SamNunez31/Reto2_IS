@@ -8,7 +8,7 @@ Estado al 30-nov-2026. Rama de trabajo: `feature/pipeline-reporte` (cadena: resi
 |---|---|---|
 | 1 | ~~Job de ETL con `pipeline.reporte.completado` y fallback `degradado`~~ | **Hecho** (D-09, D-10, `docs/PIPELINE.md`). Falta ejecutarlo contra la API real y exponer el reporte como endpoint. |
 | 1b | ~~`docs/GAMEDAY.md`~~ | **Escrito**; tú lo ejecutas (comandos sin probar). |
-| 2 | Decisión `SERVICE_API_KEY` / ingress (D-01) | Define cómo se protege la llamada entre servicios. |
+| 2 | ~~Decisión `SERVICE_API_KEY` / ingress (D-01)~~ | **Hecho en código:** secreto compartido `GATEWAY_SHARED_SECRET` (`docs/SEGURIDAD.md` §5). Falta desplegarlo en Azure siguiendo el orden de ese apartado. |
 | 3 | Métricas de outbox y colas más allá de los gauges actuales | Hoy los gauges son por proceso y solo los llena `integration`. |
 | 4 | Pruebas Jest + Pact en CI | Falta correr `npm run pact:verificar` (nunca se ejecutó). |
 | 5 | Congelar el backend: etiqueta `reto3-backend-freeze` y `docs/openapi-freeze.json` | Después de cerrar todo lo anterior. |

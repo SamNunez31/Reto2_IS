@@ -120,6 +120,7 @@ Mocking: el servidor simulado de Pact reemplaza a Posada cuando se prueba el con
 | Capa | Control | Dónde |
 |---|---|---|
 | Borde | API key por consumidor, rate limit por consumidor, límite de tamaño, único puerto público (los servicios son internos) | Kong |
+| Entre gateway y servicios | Secreto compartido `X-Gateway-Secret` que Kong inyecta y cada servicio verifica en tiempo constante (sin él, 401); exentas `/health` y `/metrics` | `gateway-secreto.ts`, `kong.tmpl.yml` |
 | Autenticación | JWT HS256 con expiración; llave de servicio `X-API-Key` solo en `/api/v2`, comparada en tiempo constante | `common/auth/guards.ts` |
 | Autorización | Roles (RBAC) y **scopes** por operación: `alojamientos:read/book/cancel/checkin/inventory/admin` | `RolesGuard`, `ScopesGuard`, `@Scopes()` |
 | Protección de endpoints | Validación de entrada, errores RFC 7807 sin filtrar detalles internos, CORS por lista, Helmet, idempotencia obligatoria en escrituras | `main.ts`, `common/validation` |
