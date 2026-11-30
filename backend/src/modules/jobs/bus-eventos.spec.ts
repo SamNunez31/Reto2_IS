@@ -6,8 +6,8 @@ import { EXCHANGE_DLX, EXCHANGE_EVENTOS, MAX_INTENTOS, cola, colaMuerta, colaRei
 type Pub = { exchange: string; clave: string; contenido: Buffer; opts: any };
 const estado: {
   pubs: Pub[]; asserts: any[]; binds: any[]; exchanges: any[]; acks: any[]; nacks: any[];
-  consumidores: Map<string, (m: any) => void>; rechazarPublish: boolean; setup?: (m: any) => Promise<void>;
-} = { pubs: [], asserts: [], binds: [], exchanges: [], acks: [], nacks: [], consumidores: new Map(), rechazarPublish: false };
+  consumidores: Map<string, (m: any) => void>; rechazarPublish: boolean; noConfirmar: boolean; setup?: (m: any) => Promise<void>;
+} = { pubs: [], asserts: [], binds: [], exchanges: [], acks: [], nacks: [], consumidores: new Map(), rechazarPublish: false, noConfirmar: false };
 
 function canalFalso() {
   return {
@@ -18,7 +18,7 @@ function canalFalso() {
     consume: jest.fn(async (q: string, fn: (m: any) => void) => { estado.consumidores.set(q, fn); }),
     publish: jest.fn((exchange: string, clave: string, contenido: Buffer, opts: any, cb: (e?: Error) => void) => {
       estado.pubs.push({ exchange, clave, contenido, opts });
-      cb(estado.rechazarPublish ? new Error('nack del broker') : undefined);
+      if (!estado.noConfirmar) cb(estado.rechazarPublish ? new Error('nack del broker') : undefined);
       return true;
     }),
     ack: jest.fn((m: any) => estado.acks.push(m)),
@@ -46,6 +46,7 @@ beforeEach(() => {
   delete process.env.SERVICE_ROLE; delete process.env.BUS_MODO; delete process.env.BUS_FORZAR_CONEXION;
   process.env.AMQP_URL = 'amqp://x';
   Object.assign(estado, { pubs: [], asserts: [], binds: [], exchanges: [], acks: [], nacks: [], rechazarPublish: false });
+  estado.noConfirmar = false;
   estado.consumidores.clear();
   conectar.mockReset();
   conectar.mockImplementation(async (_url: string, opts: any) => {
@@ -166,5 +167,36 @@ describe('BusEventos (RabbitMQ obligatorio)', () => {
       const m = mensaje(evento); entregar(m); await esperar();
       expect(estado.nacks).toEqual([{ m, all: false, requeue: true }]);
     });
+  });
+});
+
+describe('BusEventos: timeout de publicación', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('si el broker no confirma en AMQP_PUBLICACION_TIMEOUT_MS, publicar rechaza (el outbox lo reintenta)', async () => {
+    process.env.AMQP_PUBLICACION_TIMEOUT_MS = '1000';
+    const bus = new BusEventos(); await bus.onModuleInit();
+    jest.useFakeTimers();
+    estado.noConfirmar = true;
+    const resultado = expect(bus.publicar(evento)).rejects.toThrow('RabbitMQ no confirmó la publicación en 1000 ms');
+    jest.advanceTimersByTime(1000);
+    await resultado;
+  });
+
+  it('sin variable (o inválida) el plazo por defecto es 5000 ms', async () => {
+    process.env.AMQP_PUBLICACION_TIMEOUT_MS = 'abc';
+    const bus = new BusEventos(); await bus.onModuleInit();
+    jest.useFakeTimers();
+    estado.noConfirmar = true;
+    const resultado = expect(bus.publicar(evento)).rejects.toThrow('en 5000 ms');
+    jest.advanceTimersByTime(5000);
+    await resultado;
+  });
+
+  it('si el broker confirma a tiempo, publicar resuelve y no deja temporizadores pendientes', async () => {
+    const bus = new BusEventos(); await bus.onModuleInit();
+    jest.useFakeTimers();
+    await expect(bus.publicar(evento)).resolves.toBeUndefined();
+    expect(jest.getTimerCount()).toBe(0);
   });
 });

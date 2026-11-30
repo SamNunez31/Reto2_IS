@@ -15,6 +15,28 @@ import {
   colaReintento,
 } from './topologia-eventos';
 
+/** Plazo máximo para que el broker confirme una publicación (AMQP_PUBLICACION_TIMEOUT_MS; ausente o inválido = 5000 ms). */
+function plazoPublicacionMs(): number {
+  const n = Number(process.env.AMQP_PUBLICACION_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 ? n : 5000;
+}
+
+/**
+ * Espera la confirmación del broker con plazo. Si no llega, rechaza y quien publica reintenta (el outbox lo deja pendiente).
+ * Un mensaje que llegue tarde puede duplicarse: los consumidores son idempotentes (evento_procesado).
+ */
+function confirmarConPlazo(publicar: (cb: (err?: unknown) => void) => void): Promise<void> {
+  const plazo = plazoPublicacionMs();
+  return new Promise<void>((resolver, rechazar) => {
+    const temporizador = setTimeout(() => rechazar(new Error(`RabbitMQ no confirmó la publicación en ${plazo} ms`)), plazo);
+    publicar((err) => {
+      clearTimeout(temporizador);
+      if (err) rechazar(err instanceof Error ? err : new Error(String(err)));
+      else resolver();
+    });
+  });
+}
+
 /** Evento de negocio tal como sale de evento_outbox. */
 export interface EventoNegocio {
   id: number;
@@ -116,7 +138,7 @@ export class BusEventos implements OnModuleInit, OnModuleDestroy {
     }
     const canal = this.pub;
     if (!canal) throw new Error('RabbitMQ no disponible: el evento sigue pendiente en el outbox');
-    await new Promise<void>((resolver, rechazar) => {
+    await confirmarConPlazo((cb) => {
       canal.publish(
         EXCHANGE_EVENTOS,
         evento.tipo,
@@ -129,7 +151,7 @@ export class BusEventos implements OnModuleInit, OnModuleDestroy {
           contentType: 'application/json',
           timestamp: Date.now(),
         },
-        (err) => (err ? rechazar(err instanceof Error ? err : new Error(String(err))) : resolver()),
+        cb,
       );
     });
   }
@@ -234,10 +256,8 @@ export class BusEventos implements OnModuleInit, OnModuleDestroy {
   private publicarConConfirmacion(exchange: string, clave: string, contenido: Buffer, opciones: amqp.Options.Publish): Promise<void> {
     const canal = this.pub;
     if (!canal) return Promise.reject(new Error('canal de publicación no disponible'));
-    return new Promise<void>((resolver, rechazar) => {
-      canal.publish(exchange, clave, contenido, opciones, (err) =>
-        err ? rechazar(err instanceof Error ? err : new Error(String(err))) : resolver(),
-      );
+    return confirmarConPlazo((cb) => {
+      canal.publish(exchange, clave, contenido, opciones, cb);
     });
   }
 
