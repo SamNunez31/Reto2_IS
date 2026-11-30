@@ -29,6 +29,55 @@ jobs:
       - run: npm run contract:check
       - run: npm run gateway:check
       - run: npm run test:roles
+      - run: npm run rutas:check # toda ruta tiene servicio dueño y no hay rutas de depuración
+
+  # Verificación del proveedor contra el pact de Booking (Reto 3). SIN VERIFICAR en GitHub Actions: se probó el comando
+  # (npm run pact:verificar) en local, no este job. Por eso no bloquea (continue-on-error) hasta ver una corrida verde.
+  pact:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: posada_reto2
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d posada_reto2" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5433/posada_reto2
+      JWT_SECRET: ci-secreto-largo-solo-para-pruebas-0123456789
+      SERVICE_API_KEY: ci-llave-de-servicio-solo-pruebas-0123456789
+      BUS_MODO: memoria
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Aplicar scripts SQL (mismo orden que docker-compose.yml)
+        working-directory: .
+        run: |
+          for f in 01_esquema 02_datos_demo 03_integracion 04_v2_integracion datos_catalogo_extra 05_v2_checkin 06_v2_clientes_checkin 10_evento_procesado migracion_outbox_tope migracion_moneda_eventos migracion_traza_eventos migracion_pipeline_reporte; do
+            psql -h localhost -p 5433 -U postgres -d posada_reto2 -v ON_ERROR_STOP=1 -q -f "database/$f.sql"
+          done
+      - run: npm run build
+      - name: Levantar el backend y verificar el pact
+        run: |
+          PORT=3000 node dist/main.js > ../backend.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/health && break || sleep 2; done
+          PROVIDER_URL=http://localhost:3000 npm run pact:verificar
+      - if: failure()
+        run: tail -50 ../backend.log
 
   frontend:
     runs-on: ubuntu-latest

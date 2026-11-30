@@ -23,6 +23,8 @@
     "gateway:check": "node ../gateway/generar-kong.js --check",
     "pact:verificar": "node scripts/verificar-pact.cjs",
     "test:roles": "node scripts/prueba-rol-servicio.cjs",
+    "rutas:inventario": "node scripts/inventario-rutas.cjs",
+    "rutas:check": "node scripts/inventario-rutas.cjs --check",
     "token:servicio": "node scripts/token-servicio.js",
     "stock:cargar": "nest build && node dist/scripts/cargar-stock.js",
     "pipeline:reporte": "nest build && node dist/pipelines/reporte/cli.js",

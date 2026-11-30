@@ -31,6 +31,9 @@ Estado al 30-nov-2026. Rama de trabajo: `feature/pipeline-reporte` (cadena: resi
 11. **Probar el fallback:** con el backend local, detener Postgres (`docker stop posada_reto2_db`) después de una consulta de catálogo y repetirla: debe volver con `degradado: true`; sin consulta previa, 503. Guarda capturas.
 12. **Verificar el cupo hacia Booking (D-11):** con Docker, reservar una habitación, hacer check-out anticipado y marcar otra `EN_PREPARACION`; comparar `available_units` enviado (`npm run stock:falso`) con `fn_cupo_unidad`. Guarda capturas del antes (rama anterior) y el después.
 
+13. **Seguridad (`docs/SEGURIDAD.md` §4):** comprobar ingress real en Azure, `/metrics`, variables de producción y `gitleaks`; decidir D-01 (A, B o C) y avisarme para aplicarla.
+14. **Pact en CI:** el job `pact` de `.github/workflows/ci.yml` no se probó en GitHub (`continue-on-error`). Tras el primer push revisa si corre verde y, si es así, quita `continue-on-error`.
+
 ## C. Entregables por escribir
 
 - Informe final (≥ 30 páginas).
