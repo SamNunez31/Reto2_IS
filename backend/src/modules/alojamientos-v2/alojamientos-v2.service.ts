@@ -1226,6 +1226,7 @@ export class AlojamientosV2Service {
         estado: estados[f.ce_tipo],
         alojamientoId: `HTL-${f.alojamiento}`,
         total: aMoney(aCentavos(f.total)),
+        currency: 'USD',
       },
     }));
     return { eventos, has_more: hayMas, next_after: eventos.length ? eventos[eventos.length - 1].sequence : despues };

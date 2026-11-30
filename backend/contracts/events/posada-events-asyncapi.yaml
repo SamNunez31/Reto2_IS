@@ -209,6 +209,7 @@ components:
         huespedes: { type: integer, minimum: 1 }
         totalAnterior: { type: number, description: 'USD' }
         totalNuevo: { type: number, description: 'USD' }
+        currency: { type: string, pattern: '^[A-Z]{3}$', example: USD, description: 'ISO 4217. La añade el outbox (migracion_moneda_eventos.sql); eventos anteriores no la traen y se interpretan como USD.' }
     PagoPayload:
       type: object
       required: [pagoId, reservaId, tipo, monto]
@@ -217,6 +218,7 @@ components:
         reservaId: { type: string, format: uuid }
         tipo: { type: string, enum: [COBRO, REEMBOLSO] }
         monto: { type: number, description: 'USD' }
+        currency: { type: string, pattern: '^[A-Z]{3}$', example: USD, description: 'ISO 4217. La añade el outbox (migracion_moneda_eventos.sql); eventos anteriores no la traen y se interpretan como USD.' }
     FacturaPayload:
       type: object
       required: [facturaId, reservaId, secuencial]

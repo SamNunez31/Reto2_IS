@@ -4,6 +4,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Agregado
+- Moneda explícita en los eventos (aditivo): `PagoRegistrado`, `ReembolsoRegistrado` y `ReservaModificada` del outbox llevan `currency` (`USD`); el feed `GET /api/v2/alojamientos/eventos` añade `data.currency` junto a `data.total`, como pide la descripción de `Money` del contrato v2.2.0. Los consumidores que no la conocen la ignoran. Migración: `database/migracion_moneda_eventos.sql`.
+
 ### Pendiente de decidir
 - Eventos propuestos aún sin emitir: `AlojamientoActualizado`, `UsuarioActualizado`, `StockCambiado`.
 - `ReservaCreada` 1.1.0 (campos opcionales `lineas` y `canal`).
