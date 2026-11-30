@@ -7,7 +7,7 @@ Decisiones ya tomadas al inicio del Reto 3.
 - **Decisión:** los microservicios se exponen con ingress `external`.
 - **Motivo:** medida temporal para recuperar el servicio.
 - **Objetivo:** volver a ingress `internal` o, si no es viable, exigir `SERVICE_API_KEY` en cada servicio.
-- **Revisión:** Fase 4.
+- **Revisión:** Fase 4. **Estado verificado el 2026-11-30:** los cuatro servicios siguen en `external` (ver `docs/SEGURIDAD.md` §3.1); la decisión sigue abierta.
 - **Causa de la regresión del ingress internal:** no demostrada.
 - **Estado en el repositorio:** `scripts/desplegar-microservicios-azure.sh` todavía despliega identity, catalog, reservations e integration con `--ingress internal` (el gateway, `external`). El script no refleja esta medida.
 

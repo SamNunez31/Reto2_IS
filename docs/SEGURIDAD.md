@@ -29,10 +29,15 @@ Problema: con ingress `external` cualquiera llega a un servicio saltándose Kong
 
 Mi recomendación: probar A en un entorno aparte; si vuelve a fallar, B con un secreto nuevo (`GATEWAY_SHARED_SECRET`). Antes de decidir, registra la respuesta directa al servicio y por el gateway como evidencia (hallazgo 7 de la auditoría).
 
+## 3.1 Evidencia propia: estado real del ingress (2026-11-30, Cloud Shell, grupo `rg-posada-reto2`)
+
+`az containerapp list` mostró `external = True` en `posada-identity`, `posada-catalog`, `posada-reservations`, `posada-integration`, `posada-gateway` y `posada-alojamientos-api`. El worker no tiene ingress. Es decir, **los cuatro servicios están expuestos directamente**, como dice D-01, y el script de despliegue (`--ingress internal`) no refleja el estado real.
+
+Prueba directa: `GET /api/v1/me/orders` sin token devolvió **401** tanto en `posada-reservations` (directo) como por `posada-gateway`. El servicio responde sin pasar por Kong, por lo que se saltan sus límites (240/min por IP y 200 KB). La autenticación sí se aplica en el servicio, así que no hay acceso sin credenciales a datos protegidos.
+
 ## 4. Lo que tienes que comprobar tú
 
-1. `az containerapp show` de cada servicio: ¿ingress `internal` o `external`? Guarda la salida.
-2. `curl` directo a un servicio (si es `external`) y por el gateway: compara y guarda ambas respuestas.
+1. ~~Ingress real y llamada directa~~: hecho el 2026-11-30 (ver 3.1). Falta probar `internal` en un servicio (`posada-integration`) con reversión.
 3. `METRICS_TOKEN` definido en los servicios; `/metrics` sin token debe dar 401.
 4. `APP_ENV=production` y `NODE_ENV=production` en los cinco despliegues.
 5. `gitleaks detect` sobre el repositorio.
