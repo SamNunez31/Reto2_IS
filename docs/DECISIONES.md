@@ -85,3 +85,13 @@ Decisiones ya tomadas al inicio del Reto 3.
 - **Evento por el outbox y no directo a RabbitMQ:** reutiliza reintentos, tope de intentos, DLQ, correlación y métricas ya hechos; el script no necesita conexión AMQP.
 - **Carga y evento en transacciones distintas:** si el evento no se encola, el reporte ya existe; se vuelve a ejecutar (idempotente) y se encola.
 - **Fuera de alcance:** exponer el reporte como API; programación automática; adaptadores por fuente (solo hay dos fuentes y ambas son la API propia).
+
+## D-10. Fallback honesto del catálogo (`degradado: true`)
+
+- **Decisión:** las lecturas públicas del catálogo (`POST /api/v1/search`, `POST /api/v1/details`, `GET /api/v2/alojamientos` y `GET /api/v2/alojamientos/{id}`) recuerdan la última respuesta buena en memoria (`FallbackDegradadoInterceptor`, `common/resiliencia/fallback-degradado.ts`). Si la BD no responde y hay una copia vigente, devuelven ese dato con `degradado: true` y `antiguedad_segundos`, más las cabeceras `X-Degradado: true` y `Cache-Control: no-store`. Sin copia vigente responden **503 problem+json** con `Retry-After: 5`.
+- **Nunca inventa valores:** no hay precio 0 ni valores por defecto. Un dato demasiado viejo es peor que un error honesto, por eso la copia vence (`FALLBACK_MAX_EDAD_S`, por defecto 3600 s; `FALLBACK_MAX_ENTRADAS`, por defecto 500).
+- **Qué cuenta como fallo de la dependencia:** conexión rechazada o cortada, tiempo agotado, SQLSTATE de clase 08, 53, 57P0x y 58, y respuestas 502/503/504. Un 403, un 404, un error de validación o un bug (`TypeError`) se propagan: taparlos con datos viejos escondería el problema.
+- **No se aplica** a disponibilidad, cotización ni operaciones de reserva: un cupo o un precio de cotización viejo se vendería como real. Tampoco a datos por usuario (la clave no incluye al usuario).
+- **Límites:** la copia vive en la memoria de cada réplica (tras un reinicio o en otra réplica puede no existir, y entonces es 503); no cubre fallos de Booking (el catálogo no lo llama); el JSON-LD y HAL conservan `degradado` solo si el cliente pide JSON o HAL, pero `X-Degradado` va siempre.
+- **Contrato:** aditivo (campos y cabecera nuevos, 503 documentado aquí). No se regeneró el OpenAPI.
+- **Verificado:** pruebas unitarias y una prueba con servidor HTTP real de Nest (cabeceras y 503). No se probó con una BD caída de verdad.

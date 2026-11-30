@@ -5,6 +5,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 ## [Sin publicar]
 
 ### Agregado
+- Fallback degradado (aditivo) en `POST /api/v1/search`, `POST /api/v1/details`, `GET /api/v2/alojamientos` y `GET /api/v2/alojamientos/{id}`: si la BD no responde y hay una copia reciente, la respuesta añade `degradado: true` y `antiguedad_segundos` (y la cabecera `X-Degradado: true`); sin copia responde 503 `problem+json` con `Retry-After`. Los consumidores que no conocen los campos nuevos los ignoran.
+- Evento `pipeline.reporte.completado` (pipeline de reporte; ver `docs/PIPELINE.md`) y su esquema en AsyncAPI.
 - Negociación de contenido (aditivo) en `GET /api/v1/orders/{orderId}` y `GET /api/v2/alojamientos/{id}`: `Accept: application/hal+json` y `application/ld+json` (schema.org). Sin `Accept` o con `*/*` la respuesta no cambia; un tipo no soportado responde 406. Ver `docs/MAPEO_INTEROPERABILIDAD.md`.
 - Moneda explícita en los eventos (aditivo): `PagoRegistrado`, `ReembolsoRegistrado` y `ReservaModificada` del outbox llevan `currency` (`USD`); el feed `GET /api/v2/alojamientos/eventos` añade `data.currency` junto a `data.total`, como pide la descripción de `Money` del contrato v2.2.0. Los consumidores que no la conocen la ignoran. Migración: `database/migracion_moneda_eventos.sql`.
 

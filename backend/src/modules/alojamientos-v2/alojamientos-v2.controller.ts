@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Post, Put, Query, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FallbackDegradadoInterceptor } from '../../common/resiliencia/fallback-degradado';
 import { elegirTipo, NegociacionInterceptor, Representacion } from '../../common/http/negociacion.interceptor';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -33,6 +34,7 @@ export class AlojamientosV2Controller {
   /** Catálogo paginado con ETag / If-None-Match. */
   @Get()
   @Public()
+  @UseInterceptors(FallbackDegradadoInterceptor)
   async catalogo(@Query() q: Record<string, string | undefined>, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown> | undefined> {
     const cuerpo = await this.servicio.catalogo(q);
     const etag = `"${createHash('md5').update(JSON.stringify(cuerpo)).digest('hex')}"`;
@@ -270,7 +272,7 @@ export class AlojamientosV2Controller {
   @Get(':id')
   @Public()
   @Representacion('alojamiento')
-  @UseInterceptors(NegociacionInterceptor)
+  @UseInterceptors(NegociacionInterceptor, FallbackDegradadoInterceptor)
   async detalle(@Param('id') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown> | undefined> {
     return this.conEtag(await this.servicio.detalleAlojamiento(id), req, res, this.varianteEtag(req));
   }

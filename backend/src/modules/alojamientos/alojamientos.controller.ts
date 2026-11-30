@@ -7,6 +7,7 @@ import { IdempotencyKeyGuard } from '../../common/guards/idempotency-key.guard';
 import { DeprecacionInterceptor } from '../../common/http/deprecacion.interceptor';
 import { HeaderFingerprint } from '../../common/http/fingerprint.decorator';
 import { NegociacionInterceptor, Representacion } from '../../common/http/negociacion.interceptor';
+import { FallbackDegradadoInterceptor } from '../../common/resiliencia/fallback-degradado';
 import { Idempotente, IdempotenciaInterceptor } from '../../common/idempotencia/idempotencia.interceptor';
 import { invalido } from '../../common/problem/problem';
 import {
@@ -56,7 +57,7 @@ export class AlojamientosController {
   @ApiResponse(ERR_400)
   @ApiResponse(ERR_429)
   @Header('Cache-Control', 'public, max-age=300')
-  @UseInterceptors(DeprecacionInterceptor)
+  @UseInterceptors(DeprecacionInterceptor, FallbackDegradadoInterceptor)
   search(
     @HeaderFingerprint() _fingerprint: string,
     @Body() dto: SearchAccommodationRequestDto,
@@ -93,7 +94,7 @@ export class AlojamientosController {
   @ApiOperation({ summary: 'Obtener detalles extendidos de los alojamientos' })
   @ApiOkResponse({ type: AccommodationDetailsResponse, description: 'Detalles de los alojamientos solicitados' })
   @Header('Cache-Control', 'public, max-age=300')
-  @UseInterceptors(DeprecacionInterceptor)
+  @UseInterceptors(DeprecacionInterceptor, FallbackDegradadoInterceptor)
   getDetails(@Body() dto: AccommodationDetailsRequestDto, @CorrelationId() requestId: string): Promise<AccommodationDetailsResponse> {
     return this.catalogo.detalles(dto, requestId);
   }
