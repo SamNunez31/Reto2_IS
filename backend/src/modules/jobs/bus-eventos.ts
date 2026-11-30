@@ -21,6 +21,29 @@ function plazoPublicacionMs(): number {
   return Number.isFinite(n) && n > 0 ? n : 15_000;
 }
 
+/** El broker no está disponible o no respondió: no es culpa del evento que se intentaba publicar. */
+export class ErrorBrokerNoDisponible extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = 'ErrorBrokerNoDisponible';
+  }
+}
+
+/**
+ * ¿El fallo es del broker o de la conexión (y no del evento)? El outbox no gasta intentos por estos errores:
+ * una caída de RabbitMQ no debe mandar eventos sanos a cuarentena.
+ */
+export function esErrorDeInfraestructura(e: unknown): boolean {
+  if (e instanceof ErrorBrokerNoDisponible) return true;
+  if (!(e instanceof Error)) return false;
+  const codigo = (e as Error & { code?: string }).code ?? '';
+  return (
+    ['ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'ETIMEDOUT', 'ENOTFOUND'].includes(codigo) ||
+    e.name === 'IllegalOperationError' ||
+    /closed|socket|ECONN|EPIPE/i.test(e.message)
+  );
+}
+
 /**
  * Espera la confirmación del broker con plazo. Si no llega, rechaza y quien publica reintenta (el outbox lo deja pendiente).
  * Un mensaje que llegue tarde puede duplicarse: los consumidores son idempotentes (evento_procesado).
@@ -28,7 +51,7 @@ function plazoPublicacionMs(): number {
 function confirmarConPlazo(publicar: (cb: (err?: unknown) => void) => void): Promise<void> {
   const plazo = plazoPublicacionMs();
   return new Promise<void>((resolver, rechazar) => {
-    const temporizador = setTimeout(() => rechazar(new Error(`RabbitMQ no confirmó la publicación en ${plazo} ms`)), plazo);
+    const temporizador = setTimeout(() => rechazar(new ErrorBrokerNoDisponible(`RabbitMQ no confirmó la publicación en ${plazo} ms`)), plazo);
     publicar((err) => {
       clearTimeout(temporizador);
       if (err) rechazar(err instanceof Error ? err : new Error(String(err)));
@@ -137,7 +160,7 @@ export class BusEventos implements OnModuleInit, OnModuleDestroy {
       return;
     }
     const canal = this.pub;
-    if (!canal) throw new Error('RabbitMQ no disponible: el evento sigue pendiente en el outbox');
+    if (!canal) throw new ErrorBrokerNoDisponible('RabbitMQ no disponible: el evento sigue pendiente en el outbox');
     await confirmarConPlazo((cb) => {
       canal.publish(
         EXCHANGE_EVENTOS,
@@ -154,6 +177,65 @@ export class BusEventos implements OnModuleInit, OnModuleDestroy {
         cb,
       );
     });
+  }
+
+  /** Mensajes que hay en la DLQ de cada consumidor (consulta pasiva; usa un canal propio para no afectar al consumo). */
+  async mensajesEnDlq(): Promise<Record<string, number>> {
+    if (busEnMemoria()) return Object.fromEntries(CONSUMIDORES.map((c) => [c.nombre, 0]));
+    return this.conCanal(async (canal) => {
+      const r: Record<string, number> = {};
+      for (const c of CONSUMIDORES) r[c.nombre] = (await canal.checkQueue(colaMuerta(c.nombre))).messageCount;
+      return r;
+    });
+  }
+
+  /**
+   * Devuelve hasta `limite` mensajes de la DLQ de un consumidor a su cola principal (con los intentos en 0).
+   * Cada mensaje se confirma (ack) solo cuando el broker confirmó el reenvío; si falla, vuelve a la DLQ y se lanza el error.
+   */
+  async reprocesarDlq(consumidor: string, limite: number): Promise<{ reprocesados: number; restantes: number }> {
+    if (!CONSUMIDORES.some((c) => c.nombre === consumidor)) throw new Error(`Consumidor "${consumidor}" no definido en topologia-eventos.ts`);
+    if (busEnMemoria()) return { reprocesados: 0, restantes: 0 };
+    return this.conCanal(async (canal) => {
+      const { messageCount } = await canal.checkQueue(colaMuerta(consumidor));
+      const total = Math.min(messageCount, limite);
+      let n = 0;
+      for (; n < total; n++) {
+        const m = await canal.get(colaMuerta(consumidor), { noAck: false });
+        if (!m) break;
+        try {
+          // Exchange por defecto: va solo a la cola de ese consumidor (no se duplica en los demás)
+          await this.publicarConConfirmacion('', cola(consumidor), m.content, {
+            persistent: true,
+            messageId: m.properties.messageId,
+            correlationId: m.properties.correlationId,
+            type: m.properties.type,
+            contentType: m.properties.contentType,
+            headers: { 'x-intentos': 0, 'x-reprocesado': true },
+          });
+        } catch (e) {
+          this.seguro(() => canal.nack(m, false, true)); // vuelve a la DLQ: no se pierde
+          throw e;
+        }
+        this.seguro(() => canal.ack(m));
+      }
+      return { reprocesados: n, restantes: messageCount - n };
+    });
+  }
+
+  /** Canal de vida corta para operar colas sin tocar el canal de consumo (un error de cola cierra el canal). */
+  private async conCanal<T>(fn: (canal: amqp.Channel) => Promise<T>): Promise<T> {
+    if (!this.conexion) throw new ErrorBrokerNoDisponible('RabbitMQ no disponible');
+    const canal = await this.conexion.createChannel();
+    try {
+      return await fn(canal);
+    } finally {
+      try {
+        await canal.close();
+      } catch {
+        /* ya cerrado */
+      }
+    }
   }
 
   /** Se ejecuta tras cada conexión: crea los canales, declara la topología y engancha los consumidores. */
@@ -255,7 +337,7 @@ export class BusEventos implements OnModuleInit, OnModuleDestroy {
 
   private publicarConConfirmacion(exchange: string, clave: string, contenido: Buffer, opciones: amqp.Options.Publish): Promise<void> {
     const canal = this.pub;
-    if (!canal) return Promise.reject(new Error('canal de publicación no disponible'));
+    if (!canal) return Promise.reject(new ErrorBrokerNoDisponible('canal de publicación no disponible'));
     return confirmarConPlazo((cb) => {
       canal.publish(exchange, clave, contenido, opciones, cb);
     });

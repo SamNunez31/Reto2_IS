@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- dobles de prueba de amqplib/registro sin tipado estricto */
-import { BusEventos, EventoNegocio } from './bus-eventos';
+import { BusEventos, ErrorBrokerNoDisponible, esErrorDeInfraestructura, EventoNegocio } from './bus-eventos';
 import { EXCHANGE_DLX, EXCHANGE_EVENTOS, MAX_INTENTOS, cola, colaMuerta, colaReintento } from './topologia-eventos';
 
 // --- amqplib simulado: canal con consumo manual para poder entregar mensajes a mano ---
 type Pub = { exchange: string; clave: string; contenido: Buffer; opts: any };
 const estado: {
   pubs: Pub[]; asserts: any[]; binds: any[]; exchanges: any[]; acks: any[]; nacks: any[];
-  consumidores: Map<string, (m: any) => void>; rechazarPublish: boolean; noConfirmar: boolean; setup?: (m: any) => Promise<void>;
-} = { pubs: [], asserts: [], binds: [], exchanges: [], acks: [], nacks: [], consumidores: new Map(), rechazarPublish: false, noConfirmar: false };
+  consumidores: Map<string, (m: any) => void>; rechazarPublish: boolean; noConfirmar: boolean; setup?: (m: any) => Promise<void>; dlq: Map<string, any[]>; cierres: number;
+} = { pubs: [], asserts: [], binds: [], exchanges: [], acks: [], nacks: [], consumidores: new Map(), rechazarPublish: false, noConfirmar: false, dlq: new Map(), cierres: 0 };
 
 function canalFalso() {
   return {
@@ -23,6 +23,9 @@ function canalFalso() {
     }),
     ack: jest.fn((m: any) => estado.acks.push(m)),
     nack: jest.fn((m: any, all: boolean, requeue: boolean) => estado.nacks.push({ m, all, requeue })),
+    checkQueue: jest.fn(async (q: string) => ({ queue: q, messageCount: estado.dlq.get(q)?.length ?? 0 })),
+    get: jest.fn(async (q: string) => estado.dlq.get(q)?.shift() ?? false),
+    close: jest.fn(async () => { estado.cierres++; }),
   };
 }
 const conectar = jest.fn();
@@ -47,13 +50,13 @@ beforeEach(() => {
   process.env.AMQP_URL = 'amqp://x';
   Object.assign(estado, { pubs: [], asserts: [], binds: [], exchanges: [], acks: [], nacks: [], rechazarPublish: false });
   estado.noConfirmar = false;
-  estado.consumidores.clear();
+  estado.consumidores.clear(); estado.dlq.clear(); estado.cierres = 0;
   conectar.mockReset();
   conectar.mockImplementation(async (_url: string, opts: any) => {
     const pub = canalFalso(); const con = canalFalso();
     const modelo = { createConfirmChannel: async () => pub, createChannel: async () => con };
     await opts.recovery.setup(modelo);
-    return { on: jest.fn(), close: jest.fn(async () => undefined) };
+    return { on: jest.fn(), close: jest.fn(async () => undefined), createChannel: async () => canalFalso() };
   });
 });
 afterAll(() => { process.env = ENV; });
@@ -198,5 +201,82 @@ describe('BusEventos: timeout de publicación', () => {
     jest.useFakeTimers();
     await expect(bus.publicar(evento)).resolves.toBeUndefined();
     expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+describe('BusEventos: operación de la DLQ', () => {
+  const muerto = (id: number) => ({ ...mensaje({ ...evento, id }), properties: { ...mensaje(evento).properties, messageId: String(id), headers: { 'x-intentos': 2, 'x-death': [{ count: 1 }] } } });
+
+  it('mensajesEnDlq devuelve cuántos mensajes hay en la .dlq de cada consumidor y cierra su canal', async () => {
+    estado.dlq.set(colaMuerta('stock'), [muerto(1), muerto(2)]);
+    const bus = new BusEventos(); await bus.onModuleInit();
+    const r = await bus.mensajesEnDlq();
+    expect(r).toEqual({ auditoria: 0, notificaciones: 0, stock: 2 });
+    expect(estado.cierres).toBe(1);
+  });
+
+  it('reprocesarDlq republica cada mensaje a la cola principal de ese consumidor, con x-intentos en 0, y hace ack tras la confirmación', async () => {
+    const [m1, m2] = [muerto(1), muerto(2)];
+    estado.dlq.set(colaMuerta('stock'), [m1, m2]);
+    const bus = new BusEventos(); await bus.onModuleInit();
+    const r = await bus.reprocesarDlq('stock', 100);
+    expect(r).toEqual({ reprocesados: 2, restantes: 0 });
+    const reenvios = estado.pubs.filter((p) => p.exchange === '');
+    expect(reenvios.map((p) => p.clave)).toEqual([cola('stock'), cola('stock')]);
+    expect(reenvios[0].opts).toMatchObject({ persistent: true, messageId: '1', correlationId: 'corr-1', headers: { 'x-intentos': 0 } });
+    expect(reenvios[0].opts.headers['x-death']).toBeUndefined();
+    expect(estado.acks).toEqual([m1, m2]);
+  });
+
+  it('reprocesarDlq respeta el límite y dice cuántos quedan', async () => {
+    estado.dlq.set(colaMuerta('stock'), [muerto(1), muerto(2), muerto(3)]);
+    const bus = new BusEventos(); await bus.onModuleInit();
+    const r = await bus.reprocesarDlq('stock', 2);
+    expect(r).toEqual({ reprocesados: 2, restantes: 1 });
+  });
+
+  it('si el broker no confirma el reenvío, devuelve el mensaje a la DLQ (nack con requeue) y rechaza', async () => {
+    const m = muerto(1);
+    estado.dlq.set(colaMuerta('stock'), [m]);
+    const bus = new BusEventos(); await bus.onModuleInit();
+    estado.rechazarPublish = true;
+    await expect(bus.reprocesarDlq('stock', 10)).rejects.toThrow('nack del broker');
+    expect(estado.nacks).toEqual([{ m, all: false, requeue: true }]);
+    expect(estado.acks).toHaveLength(0);
+    expect(estado.cierres).toBe(1);
+  });
+
+  it('con BUS_MODO=memoria no hay DLQ: ceros y sin conectar', async () => {
+    process.env.BUS_MODO = 'memoria'; delete process.env.AMQP_URL;
+    const bus = new BusEventos(); await bus.onModuleInit();
+    expect(await bus.mensajesEnDlq()).toEqual({ auditoria: 0, notificaciones: 0, stock: 0 });
+    expect(await bus.reprocesarDlq('stock', 10)).toEqual({ reprocesados: 0, restantes: 0 });
+  });
+
+  it('sin conexión, las operaciones de DLQ lanzan ErrorBrokerNoDisponible', async () => {
+    await expect(new BusEventos().mensajesEnDlq()).rejects.toBeInstanceOf(ErrorBrokerNoDisponible);
+  });
+});
+
+describe('esErrorDeInfraestructura', () => {
+  it('el broker caído, sin confirmar o con el canal cerrado no es culpa del evento', async () => {
+    expect(esErrorDeInfraestructura(new ErrorBrokerNoDisponible('RabbitMQ no disponible'))).toBe(true);
+    expect(esErrorDeInfraestructura(new Error('Channel closed'))).toBe(true);
+    expect(esErrorDeInfraestructura(Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }))).toBe(true);
+    expect(esErrorDeInfraestructura(new Error('Connection closed: 320 (CONNECTION-FORCED)'))).toBe(true);
+  });
+
+  it('el timeout de confirmación cuenta como infraestructura', async () => {
+    process.env.AMQP_PUBLICACION_TIMEOUT_MS = '10';
+    const bus = new BusEventos(); await bus.onModuleInit();
+    estado.noConfirmar = true;
+    const e = await bus.publicar(evento).catch((x) => x);
+    expect(esErrorDeInfraestructura(e)).toBe(true);
+  });
+
+  it('un nack del broker o un error de serialización sí es del evento', () => {
+    expect(esErrorDeInfraestructura(new Error('nack del broker'))).toBe(false);
+    expect(esErrorDeInfraestructura(new TypeError('Do not know how to serialize a BigInt'))).toBe(false);
+    expect(esErrorDeInfraestructura('texto')).toBe(false);
   });
 });
