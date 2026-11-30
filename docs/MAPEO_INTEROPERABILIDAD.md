@@ -7,8 +7,8 @@ Cómo se traduce el modelo canónico de Posada EC a cada vocabulario externo. Lo
 | Campo canónico (`OrderDetail`) | schema.org | Nota |
 |---|---|---|
 | `_links.self` | `@id` | |
-| `order_id` | `reservationId` | |
-| `locator` | `reservationNumber` | |
+| `locator` | `reservationId` | código visible `BK-…`; schema.org no define `reservationNumber` |
+| `order_id` | `identifier` | UUID interno (propiedad de `Thing`) |
 | `status` `CONFIRMED` / `CANCELLED` / `PENDING` | `reservationStatus` `Confirmed` / `Cancelled` / `Pending` (URL de schema.org) | otro estado → `Pending` |
 | `creation_date` | `bookingTime` | |
 | `accommodation_details.checkin` / `checkout` | `checkinTime` / `checkoutTime` | fecha, no hora |
@@ -32,11 +32,24 @@ Cómo se traduce el modelo canónico de Posada EC a cada vocabulario externo. Lo
 | `checkInPermitidoDesde`, `checkOutHoraMaxima` | `checkinTime`, `checkoutTime` | |
 | `amenidades[]` | `amenityFeature[]` (`LocationFeatureSpecification`, `value: true`) | |
 | `galeriaFotos[]` | `image[]` | |
-| `actualizadoEn` | `dateModified` | |
+| `actualizadoEn` | — | sin equivalente: `dateModified` no figura en `LodgingBusiness` y no se inventa |
+
+## 2.1 Tarifas (v2 `/habitaciones`) → `LodgingBusiness.makesOffer[]`
+
+| Campo canónico | schema.org | Nota |
+|---|---|---|
+| `nombre` | `Offer.name`, `itemOffered.name` | |
+| `codigo` | `itemOffered.identifier` | `itemOffered` es `HotelRoom` |
+| `precioBaseNoche` (texto `"80.00"`) | `Offer.price` (número) | |
+| `currency` de la respuesta | `Offer.priceCurrency` | si falta, no se emiten ofertas (no se inventa moneda) |
+| `habitacionesDisponibles` | `Offer.availability` `InStock` / `SoldOut` | |
+| `capacidadAdultos`, camas, totales | — | sin equivalente verificado en `Offer`/`HotelRoom` |
+
+Estas respuestas no usan el fallback degradado porque incluyen disponibilidad. Propiedades verificadas contra schema.org el 2026-11-30.
 
 ## 3. HAL (`Accept: application/hal+json`)
 
-Solo cambia la forma de `_links`: enlaces planos de v1 (`"cancel": "https://…"`) pasan a `{ "cancel": { "href": "https://…" } }`. Los que ya son objetos (v2, con `method`) se conservan. El resto del recurso no se toca.
+Solo cambia la forma de `_links`: enlaces planos de v1 (`"cancel": "https://…"`) pasan a `{ "cancel": { "href": "https://…" } }`. Los que ya son objetos (v2, con `method`) se conservan. El resto del recurso no se toca, salvo `/habitaciones`, donde el arreglo `habitaciones` pasa a `_embedded.habitaciones`.
 
 ## 4. Stock hacia Booking (canal REST / gRPC)
 

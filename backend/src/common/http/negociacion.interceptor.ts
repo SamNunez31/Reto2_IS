@@ -4,9 +4,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { aHal, jsonLdAlojamiento, jsonLdOrden } from './representaciones';
+import { aHal, jsonLdAlojamiento, jsonLdHabitaciones, jsonLdOrden } from './representaciones';
 
-export type TipoRecurso = 'orden' | 'alojamiento';
+export type TipoRecurso = 'orden' | 'alojamiento' | 'habitaciones';
 const CLAVE = 'representacion:tipo';
 
 /** Marca la ruta como negociable e indica de qué recurso es el cuerpo. */
@@ -64,10 +64,10 @@ export class NegociacionInterceptor implements NestInterceptor {
       map((cuerpo) => {
         if (cuerpo === undefined || cuerpo === null) return cuerpo;
         res.type(elegido);
-        if (elegido === HAL) return aHal(cuerpo as Record<string, unknown>);
-        return tipoRecurso === 'orden'
-          ? jsonLdOrden(cuerpo as Record<string, unknown>)
-          : jsonLdAlojamiento(cuerpo as Record<string, unknown>);
+        const recurso = cuerpo as Record<string, unknown>;
+        if (elegido === HAL) return aHal(recurso, tipoRecurso === 'habitaciones' ? ['habitaciones'] : []);
+        if (tipoRecurso === 'orden') return jsonLdOrden(recurso);
+        return tipoRecurso === 'habitaciones' ? jsonLdHabitaciones(recurso) : jsonLdAlojamiento(recurso);
       }),
     );
   }

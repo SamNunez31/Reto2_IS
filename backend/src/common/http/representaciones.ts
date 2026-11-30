@@ -17,15 +17,27 @@ function hrefDe(enlace: unknown): string | undefined {
   return undefined;
 }
 
-/** HAL: cada enlace pasa a ser un objeto `{ href }`; los que ya son objetos se conservan. */
-export function aHal(recurso: Json): Json {
+/**
+ * HAL: cada enlace pasa a ser un objeto `{ href }`; los que ya son objetos (v2) se conservan.
+ * `embebidos` lista claves de arreglos que pasan a `_embedded` (recursos relacionados dentro de la misma respuesta).
+ */
+export function aHal(recurso: Json, embebidos: readonly string[] = []): Json {
   const { _links, ...resto } = recurso;
-  if (!_links) return { ...resto };
-  const enlaces: Record<string, unknown> = {};
-  for (const [rel, valor] of Object.entries(_links as Json)) {
-    enlaces[rel] = typeof valor === 'string' ? { href: valor } : valor;
+  const salida: Json = { ...resto };
+  const incrustados: Json = {};
+  for (const clave of embebidos) {
+    if (clave in salida) {
+      incrustados[clave] = salida[clave];
+      delete salida[clave];
+    }
   }
-  return { ...resto, _links: enlaces };
+  if (_links) {
+    const enlaces: Record<string, unknown> = {};
+    for (const [rel, valor] of Object.entries(_links as Json)) enlaces[rel] = typeof valor === 'string' ? { href: valor } : valor;
+    salida._links = enlaces;
+  }
+  if (Object.keys(incrustados).length) salida._embedded = incrustados;
+  return salida;
 }
 
 /** schema.org LodgingReservation a partir de OrderDetail (v1). */
@@ -36,8 +48,8 @@ export function jsonLdOrden(o: Json): Json {
     '@context': 'https://schema.org',
     '@type': 'LodgingReservation',
     '@id': hrefDe(o._links?.self),
-    reservationId: o.order_id,
-    reservationNumber: o.locator,
+    reservationId: o.locator, // código visible BK-…; schema.org no tiene reservationNumber
+    identifier: o.order_id,
     reservationStatus: ESTADO_SCHEMA[o.status] ?? 'https://schema.org/Pending',
     bookingTime: o.creation_date,
     checkinTime: d.checkin,
@@ -79,7 +91,6 @@ export function jsonLdAlojamiento(a: Json): Json {
       name: n,
       value: true,
     })),
-    dateModified: a.actualizadoEn,
   };
   if (a.scoreCalificacion !== undefined && a.scoreCalificacion !== null) {
     ld.aggregateRating = {
@@ -90,4 +101,30 @@ export function jsonLdAlojamiento(a: Json): Json {
     };
   }
   return ld;
+}
+
+/**
+ * Tarifas de un alojamiento (v2 `/habitaciones`) como `Offer` de schema.org. El precio es número y la moneda sale del
+ * campo `currency` de la respuesta: si falta, no se inventa (se omiten las ofertas).
+ */
+export function jsonLdHabitaciones(r: Json): Json {
+  const moneda = typeof r.currency === 'string' && r.currency ? r.currency : undefined;
+  const habitaciones = (r.habitaciones ?? []) as Json[];
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'LodgingBusiness',
+    '@id': hrefDe(r._links?.self)?.replace(/\/habitaciones$/, ''),
+    identifier: r.alojamientoId,
+    name: r.alojamientoNombre,
+    makesOffer: moneda
+      ? habitaciones.map((h) => ({
+          '@type': 'Offer',
+          name: h.nombre,
+          price: Number(h.precioBaseNoche),
+          priceCurrency: moneda,
+          availability: Number(h.habitacionesDisponibles) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+          itemOffered: { '@type': 'HotelRoom', name: h.nombre, identifier: h.codigo },
+        }))
+      : [],
+  };
 }

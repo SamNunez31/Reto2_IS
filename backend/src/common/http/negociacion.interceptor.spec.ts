@@ -10,6 +10,7 @@ const express = require('express');
 class Ctrl {
   @Representacion('orden') orden() { return undefined; }
   @Representacion('alojamiento') aloj() { return undefined; }
+  @Representacion('habitaciones') hab() { return undefined; }
   sinMarca() { return undefined; }
 }
 
@@ -49,13 +50,21 @@ describe('NegociacionInterceptor', () => {
 
   it('application/ld+json en una orden: LodgingReservation', async () => {
     const { out, cab } = await pedir('orden', 'application/ld+json', ORDEN);
-    expect(out).toMatchObject({ '@type': 'LodgingReservation', reservationId: 'o1' });
+    expect(out).toMatchObject({ '@type': 'LodgingReservation', reservationId: 'BK-1', identifier: 'o1' });
     expect(cab['content-type']).toMatch(/^application\/ld\+json/);
   });
 
   it('application/ld+json en un alojamiento: LodgingBusiness', async () => {
     const { out } = await pedir('aloj', 'application/ld+json', ALOJ);
     expect(out).toMatchObject({ '@type': 'LodgingBusiness', name: 'H' });
+  });
+
+  it('habitaciones en JSON-LD: Offers con priceCurrency; en HAL: _embedded', async () => {
+    const HAB = { alojamientoId: 'HTL-1', alojamientoNombre: 'H', currency: 'USD', habitaciones: [{ codigo: 'D', nombre: 'Doble', precioBaseNoche: '80.00', habitacionesDisponibles: 1 }], _links: { self: { href: 'https://x/hab' } } };
+    const ld = (await pedir('hab', 'application/ld+json', HAB)).out as { makesOffer: Array<{ priceCurrency: string }> };
+    expect(ld.makesOffer[0].priceCurrency).toBe('USD');
+    const hal = (await pedir('hab', 'application/hal+json', HAB)).out as { _embedded: { habitaciones: unknown[] } };
+    expect(hal._embedded.habitaciones).toHaveLength(1);
   });
 
   it('respeta el orden de preferencia (q) del cliente', async () => {

@@ -1,4 +1,4 @@
-import { aHal, jsonLdAlojamiento, jsonLdOrden } from './representaciones';
+import { aHal, jsonLdAlojamiento, jsonLdHabitaciones, jsonLdOrden } from './representaciones';
 
 const ORDEN = {
   order_id: 'a0000000-0000-4000-8000-000000000001', locator: 'BK-4DDB587F', status: 'CONFIRMED',
@@ -43,12 +43,15 @@ describe('jsonLdOrden (schema.org LodgingReservation)', () => {
   });
   it('traduce estado, importe, fechas y alojamiento al vocabulario de schema.org', () => {
     expect(ld).toMatchObject({
-      reservationId: ORDEN.order_id, reservationNumber: 'BK-4DDB587F', reservationStatus: 'https://schema.org/Confirmed',
+      reservationId: 'BK-4DDB587F', identifier: ORDEN.order_id, reservationStatus: 'https://schema.org/Confirmed',
       bookingTime: ORDEN.creation_date, checkinTime: '2027-01-10', checkoutTime: '2027-01-12', numAdults: 2,
       totalPrice: 190.5, priceCurrency: 'USD',
       reservationFor: { '@type': 'LodgingBusiness', name: 'Hotel Cotopaxi', url: 'https://x.ec/alojamientos/1001' },
       lodgingUnitDescription: 'Doble x1',
     });
+  });
+  it('no usa propiedades que schema.org no define para LodgingReservation', () => {
+    expect(ld).not.toHaveProperty('reservationNumber');
   });
   it('cada estado del dominio tiene su equivalente', () => {
     const e = (status: string) => (jsonLdOrden({ ...ORDEN, status }) as { reservationStatus: string }).reservationStatus;
@@ -69,8 +72,10 @@ describe('jsonLdAlojamiento (schema.org LodgingBusiness)', () => {
       geo: { '@type': 'GeoCoordinates', latitude: -0.93, longitude: -78.61 },
       starRating: { '@type': 'Rating', ratingValue: 4 },
       aggregateRating: { '@type': 'AggregateRating', ratingValue: 8.6, bestRating: 10, worstRating: 1 },
-      dateModified: '2026-11-01T10:00:00-05:00',
     });
+  });
+  it('no usa dateModified: schema.org no lo define en LodgingBusiness', () => {
+    expect(ld).not.toHaveProperty('dateModified');
   });
   it('las amenidades son LocationFeatureSpecification', () => {
     expect(ld.amenityFeature).toEqual([
@@ -80,5 +85,43 @@ describe('jsonLdAlojamiento (schema.org LodgingBusiness)', () => {
   });
   it('sin calificación no inventa aggregateRating', () => {
     expect(jsonLdAlojamiento({ ...ALOJ, scoreCalificacion: undefined })).not.toHaveProperty('aggregateRating');
+  });
+});
+
+const HAB = {
+  alojamientoId: 'HTL-1001', alojamientoNombre: 'Hotel Cotopaxi', currency: 'USD',
+  habitaciones: [
+    { codigo: 'DOBLE', nombre: 'Doble', capacidadAdultos: 2, capacidadNinos: 0, camas: '1 cama', regimen: 'SOLO_HABITACION', precioBaseNoche: '80.00', habitacionesTotales: 5, habitacionesDisponibles: 3 },
+    { codigo: 'SUITE', nombre: 'Suite', capacidadAdultos: 4, capacidadNinos: 0, camas: '2 camas', regimen: 'SOLO_HABITACION', precioBaseNoche: '150.50', habitacionesTotales: 2, habitacionesDisponibles: 0 },
+  ],
+  _links: { self: { href: 'https://x.ec/api/v2/alojamientos/HTL-1001/habitaciones' } },
+};
+
+describe('jsonLdHabitaciones (tarifas como Offer de schema.org)', () => {
+  const ld = jsonLdHabitaciones(HAB) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  it('declara contexto y tipo', () => {
+    expect(ld).toMatchObject({ '@context': 'https://schema.org', '@type': 'LodgingBusiness', name: 'Hotel Cotopaxi', identifier: 'HTL-1001' });
+  });
+  it('cada tipo de habitación es un Offer con price (número) y priceCurrency explícita', () => {
+    expect(ld.makesOffer).toHaveLength(2);
+    expect(ld.makesOffer[0]).toMatchObject({
+      '@type': 'Offer', name: 'Doble', price: 80, priceCurrency: 'USD', availability: 'https://schema.org/InStock',
+      itemOffered: { '@type': 'HotelRoom', name: 'Doble', identifier: 'DOBLE' },
+    });
+    expect(ld.makesOffer[1]).toMatchObject({ price: 150.5, priceCurrency: 'USD', availability: 'https://schema.org/SoldOut' });
+  });
+  it('si el origen no trae moneda no la inventa: omite el Offer en lugar de asumir USD', () => {
+    const sin = jsonLdHabitaciones({ ...HAB, currency: undefined }) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(sin.makesOffer).toEqual([]);
+  });
+});
+
+describe('aHal con recursos embebidos', () => {
+  it('mueve los arreglos indicados a _embedded y los quita del nivel superior', () => {
+    const r = aHal(HAB, ['habitaciones']) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(r._embedded.habitaciones).toHaveLength(2);
+    expect(r).not.toHaveProperty('habitaciones');
+    expect(r.alojamientoId).toBe('HTL-1001');
+    expect(r._links.self.href).toMatch(/habitaciones$/);
   });
 });

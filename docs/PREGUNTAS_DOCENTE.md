@@ -15,3 +15,7 @@ Contexto de cada pregunta en [`RETO3_AUDITORIA.md`](RETO3_AUDITORIA.md).
 9. Para la DLQ, ¿se espera endpoint de reproceso con RBAC y alerta real, o basta el procedimiento documentado?
 10. ¿Hay un mínimo de cobertura o de pruebas de contrato en CI?
 11. ¿Qué endpoints consume la app Flutter y dónde está su código? ¿Forma parte de la evaluación?
+
+## Hallazgo de moneda en tarifas (2026-11-30)
+
+12. `GET /api/v2/alojamientos/{id}/habitaciones` devuelve `precioBaseNoche` como texto sin moneda. Añadimos `currency: "USD"` en la raíz (aditivo, el contrato ubica la moneda de `Money` en `currency`). ¿Es aceptable o debe ir por tarifa?

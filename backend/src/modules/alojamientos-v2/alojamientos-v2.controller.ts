@@ -279,8 +279,10 @@ export class AlojamientosV2Controller {
 
   @Get(':id/habitaciones')
   @Public()
+  @Representacion('habitaciones')
+  @UseInterceptors(NegociacionInterceptor) // sin fallback degradado: incluye disponibilidad, que no puede ser una copia vieja
   async habitaciones(@Param('id') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown> | undefined> {
-    return this.conEtag(await this.servicio.habitaciones(id), req, res);
+    return this.conEtag(await this.servicio.habitaciones(id), req, res, this.varianteEtag(req));
   }
 
   @Get(':id/availability')

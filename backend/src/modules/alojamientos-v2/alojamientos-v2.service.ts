@@ -1015,6 +1015,7 @@ export class AlojamientosV2Service {
     return {
       alojamientoId: `HTL-${a0.codigo}`,
       alojamientoNombre: nombre,
+      currency: 'USD', // aditivo: el contrato pone la moneda de Money en `currency`; los precios son USD
       habitaciones: filas.map((f) => ({
         codigo: f.codigo_tipo,
         nombre: f.nombre,
