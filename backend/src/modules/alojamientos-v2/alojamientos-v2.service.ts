@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash, randomInt } from 'crypto';
 import { cedulaValida } from '../../common/validation/validadores-ec';
 import { UsuarioToken } from '../../common/auth/decorators';
+import { marcarRecurso, recursoYaCreado } from '../../common/idempotencia/recurso-creado';
 import { hoyEcuador, noches as contarNoches } from '../../common/http/respuestas';
 import { InvalidParam, ProblemBody, ProblemException, invalido } from '../../common/problem/problem';
 import { logJson } from '../../common/logging/log-json';
@@ -287,6 +288,10 @@ export class AlojamientosV2Service {
   // POST /alojamientos/orders/create
   // =========================================================================
   async crearOrden(cuerpo: unknown, usuario: UsuarioToken, claveIdem: string): Promise<Record<string, unknown>> {
+    // Reintento de una orden que ya se confirmó: se devuelve sin revalidar ni volver a crear
+    const yaCreada = await recursoYaCreado(this.db, usuario.sub, claveIdem, 'orders.create.v2');
+    if (yaCreada) return this.detalleOrden(`reserva.id = $1`, [yaCreada]);
+
     const b = soloObjeto(cuerpo);
     const errores: InvalidParam[] = [];
     camposDesconocidos(
@@ -365,10 +370,10 @@ export class AlojamientosV2Service {
     const ocupantes = c.ocupantes as { adultos: number; ninos: number };
     const huespedes = ocupantes.adultos + ocupantes.ninos;
     const reservaId = await this.db.transaccion(async (q) => {
-      const r = await q<{ id: string }>(
+      const r = await q<{ id: string; codigo: string }>(
         `INSERT INTO reserva (huesped_id, alojamiento_id, politica_id, fecha_entrada, fecha_salida, num_huespedes, modo, expira_en,
                               tarifa_limpieza_aplicada, iva_limpieza, estado)
-         VALUES ($1, $2, $3, $4, $5, $6, 'INSTANTANEA', NULL, 0, 0, 'CONFIRMADA') RETURNING id::text AS id`,
+         VALUES ($1, $2, $3, $4, $5, $6, 'INSTANTANEA', NULL, 0, 0, 'CONFIRMADA') RETURNING id::text AS id, codigo`,
         [usuario.sub, aloj.id, aloj.politica_id, c.fechaInicio, c.fechaFin, huespedes],
       );
       const id = r[0].id;
@@ -401,6 +406,8 @@ export class AlojamientosV2Service {
         await q(`UPDATE orden_v2 SET habitacion_asignada = $2 WHERE reserva_id = $1::uuid`,
           [id, await etiquetaDeUnidad(q, unidad.id, unidad.nombre, hab.numero)]);
       }
+      // Última sentencia: la marca se confirma junto con la reserva y el cobro
+      await marcarRecurso(q, usuario.sub, claveIdem, { recurso_creado: id, external_order_id: `ORD-HTL-${r[0].codigo.slice(3)}` });
       return id;
     });
     await vincularTitular((sql, p) => this.db.query(sql, p), reservaId, t); // ficha del huésped (no duplica; nunca rompe la reserva)

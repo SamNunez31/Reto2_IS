@@ -48,7 +48,10 @@ export class IdempotenciaInterceptor implements NestInterceptor {
 
     return from(this.reservar(propietario, clave, operacion, hash)).pipe(
       mergeMap((previa) => {
-        if (previa) return this.reproducir(previa, hash, res, req.path.startsWith('/api/v2/'));
+        // Recurso ya confirmado sin respuesta guardada: se ejecuta de nuevo y el servicio la reconstruye sin crear otro
+        const recuperable = previa !== null && this.confirmadaSinRespuesta(previa, hash);
+        if (previa && !recuperable) return this.reproducir(previa, hash, res, req.path.startsWith('/api/v2/'));
+        if (recuperable) res.setHeader('Idempotent-Replayed', 'true');
         return next.handle().pipe(
           mergeMap(async (cuerpo) => {
             await this.db.query(
@@ -75,7 +78,7 @@ export class IdempotenciaInterceptor implements NestInterceptor {
     // se reclama de forma atómica para permitir el reintento, en vez de dejar al cliente con 409 hasta la purga de 24 h.
     const reclamada = await this.db.query<{ clave: string }>(
       `UPDATE idempotencia SET hash_solicitud = $3, creado_en = now()
-        WHERE propietario = $1 AND clave = $2 AND estado_http IS NULL
+        WHERE propietario = $1 AND clave = $2 AND estado_http IS NULL AND respuesta IS NULL
           AND creado_en < now() - make_interval(mins => $4::int)
         RETURNING clave`,
       [propietario, clave, hash, PLAZO_EN_PROCESO_MIN],
@@ -85,6 +88,11 @@ export class IdempotenciaInterceptor implements NestInterceptor {
       `SELECT hash_solicitud, estado_http, respuesta FROM idempotencia WHERE propietario = $1 AND clave = $2`,
       [propietario, clave],
     );
+  }
+
+  private confirmadaSinRespuesta(previa: FilaIdem, hash: string): boolean {
+    const marca = (previa.respuesta as { recurso_creado?: unknown } | null)?.recurso_creado;
+    return previa.estado_http === null && previa.hash_solicitud === hash && typeof marca === 'string';
   }
 
   private reproducir(previa: FilaIdem, hash: string, res: Response, v2: boolean): Observable<unknown> {
@@ -109,7 +117,10 @@ export class IdempotenciaInterceptor implements NestInterceptor {
     return of(previa.respuesta);
   }
 
-  /** Errores 4xx se guardan (se reproducen igual); 5xx o desconocidos liberan la clave. */
+  /**
+   * Errores 4xx se guardan (se reproducen igual); 5xx o desconocidos liberan la clave. Una clave con respuesta
+   * o con la marca de recurso creado no se toca.
+   */
   private async registrarError(propietario: string, clave: string, err: unknown): Promise<void> {
     let cuerpo: ProblemBody | null = null;
     if (err instanceof ProblemException) cuerpo = err.getResponse() as ProblemBody;
@@ -119,11 +130,11 @@ export class IdempotenciaInterceptor implements NestInterceptor {
       if (pg) cuerpo = construirProblema(pg.status, pg.code, pg.detail, pg.invalidParams);
     }
     if (!cuerpo || cuerpo.status >= 500) {
-      await this.db.query(`DELETE FROM idempotencia WHERE propietario = $1 AND clave = $2`, [propietario, clave]);
+      await this.db.query(`DELETE FROM idempotencia WHERE propietario = $1 AND clave = $2 AND respuesta IS NULL`, [propietario, clave]);
       return;
     }
     await this.db.query(
-      `UPDATE idempotencia SET estado_http = $3, respuesta = $4::jsonb WHERE propietario = $1 AND clave = $2`,
+      `UPDATE idempotencia SET estado_http = $3, respuesta = $4::jsonb WHERE propietario = $1 AND clave = $2 AND respuesta IS NULL`,
       [propietario, clave, cuerpo.status, JSON.stringify(cuerpo)],
     );
   }
