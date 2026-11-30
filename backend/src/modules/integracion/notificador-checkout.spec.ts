@@ -1,5 +1,21 @@
+import { crearResilienciaBooking, ResilienciaBooking } from '../../common/resiliencia/booking-resiliencia';
 import { DbService } from '../../database/db.service';
 import { NotificadorCheckout, rutaCheckout } from './notificador-checkout';
+
+/** Cada prueba usa un breaker nuevo: la instancia compartida acumularía fallos entre pruebas. */
+let mockResiliencia: ResilienciaBooking = crearResilienciaBooking();
+jest.mock('../../common/resiliencia/booking-resiliencia', () => ({
+  ...jest.requireActual('../../common/resiliencia/booking-resiliencia'),
+  resilienciaBooking: {
+    ejecutar: (...a: unknown[]) => (mockResiliencia.ejecutar as (...x: unknown[]) => unknown)(...a),
+    get estado() {
+      return mockResiliencia.estado;
+    },
+    get abierto() {
+      return mockResiliencia.abierto;
+    },
+  },
+}));
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -70,5 +86,49 @@ describe('NotificadorCheckout', () => {
       expect(await new NotificadorCheckout({ query, uno } as unknown as DbService).notificar(ID)).toBe(false);
       expect(params[0][2]).toBe(definitivo);
     }
+  });
+});
+
+describe('NotificadorCheckout con breaker', () => {
+  const entorno = { ...process.env };
+  const dbConReclamo = () =>
+    ({
+      query: jest.fn(async (s: string) => (/RETURNING checkout_notif_intentos/.test(s) ? [{ intentos: 1 }] : [])),
+      uno: jest.fn(async () => ({ external: 'BK-1', fecha: 'f' })),
+    }) as unknown as DbService;
+
+  beforeEach(() => {
+    process.env.CHECKOUT_REST_PATH = '/x/{id}';
+    process.env.STOCK_REST_URL = 'https://booking.test';
+    process.env.STOCK_REST_API_KEY = 'k';
+    mockResiliencia = crearResilienciaBooking();
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    process.env = { ...entorno };
+    jest.restoreAllMocks();
+  });
+
+  it('con el breaker abierto reintentarPendientes devuelve 0 sin consultar la BD (no gasta intentos)', async () => {
+    for (let i = 0; i < 6; i++) await mockResiliencia.ejecutar(() => Promise.reject(new Error('caído'))).catch(() => undefined);
+    const query = jest.fn(async () => []);
+    expect(await new NotificadorCheckout({ query } as unknown as DbService).reintentarPendientes()).toBe(0);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('un 503 repetido de Booking abre el breaker', async () => {
+    jest.spyOn(global, 'fetch').mockImplementation(async () => new Response('no', { status: 503 }));
+    const n = new NotificadorCheckout(dbConReclamo());
+    for (let i = 0; i < 8; i++) await n.notificar(ID);
+    expect(mockResiliencia.estado).toBe('abierto');
+  });
+
+  it('un 422 definitivo repetido no abre el breaker', async () => {
+    jest.spyOn(global, 'fetch').mockImplementation(async () => new Response('no', { status: 422 }));
+    const n = new NotificadorCheckout(dbConReclamo());
+    for (let i = 0; i < 10; i++) await n.notificar(ID);
+    expect(mockResiliencia.estado).toBe('cerrado');
   });
 });

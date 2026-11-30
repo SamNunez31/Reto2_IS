@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { logJson } from '../../common/logging/log-json';
+import { resilienciaBooking } from '../../common/resiliencia/booking-resiliencia';
 import { DbService } from '../../database/db.service';
 import { asegurarCliente } from '../alojamientos-v2/clientes-v2';
 
 const PLAZO_MS = 8000;
 export const MAX_INTENTOS = 12;
+
+/** Un fallo recuperable de Booking (5xx, 408, 429) cuenta para el breaker; los 4xx definitivos no. */
+export const esFalloHttpRecuperable = (r: Response): boolean => r.status >= 500 || r.status === 408 || r.status === 429;
 
 /** Ruta del check-in en Booking (CHECKIN_REST_PATH, con {id}); por defecto la v1 que Booking indicó. */
 export function rutaCheckin(externalOrderId: string): string {
@@ -97,12 +101,16 @@ export class NotificadorCheckin {
       let estado = 0;
       let detalle = '';
       try {
-        const r = await fetch(`${cfg.base}${ruta}`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-api-key': cfg.llave, 'x-correlation-id': `checkin-${reservaId.slice(0, 8)}-${reclamo[0].intentos}` },
-          body: JSON.stringify(cuerpo),
-          signal: AbortSignal.timeout(PLAZO_MS),
-        });
+        const r = await resilienciaBooking.ejecutar(
+          () =>
+            fetch(`${cfg.base}${ruta}`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', 'x-api-key': cfg.llave, 'x-correlation-id': `checkin-${reservaId.slice(0, 8)}-${reclamo[0].intentos}` },
+              body: JSON.stringify(cuerpo),
+              signal: AbortSignal.timeout(PLAZO_MS),
+            }),
+          { esFallo: esFalloHttpRecuperable },
+        );
         estado = r.status;
         if (!r.ok) detalle = (await r.text().catch(() => '')).slice(0, 200);
       } catch (e) {
@@ -128,6 +136,7 @@ export class NotificadorCheckin {
 
   /** Reintenta los avisos pendientes (espera creciente: 20 s × 2^intentos, tope 64×). */
   async reintentarPendientes(limite = 20): Promise<number> {
+    if (resilienciaBooking.abierto) return 0; // Booking caído: no se reclaman filas ni se gastan intentos
     const ids = await this.db.query<{ id: string }>(
       `SELECT reserva_id::text AS id FROM orden_v2
         WHERE checkin_recepcion AND checkin_notificado_en IS NULL AND checkin_notif_intentos < $1
