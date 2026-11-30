@@ -921,10 +921,152 @@ paths:
         - Catálogo (ADMIN)
       security:
         - bearer: []
+  /api/v1/host/orders/{id}/cancel:
+    post:
+      operationId: HostController_cancelar
+      summary: Cancelar una reserva como administrador
+      description: >-
+        Cancela una reserva PENDIENTE (aún sin confirmar). Al cancelar el administrador no hay penalidad: se reembolsa
+        todo lo cobrado y se anula la factura. Body opcional: { "motivo": "…" } (máx. 300). 409 si la reserva no está
+        pendiente o si es del canal Booking. Queda en la auditoría.
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '409':
+          description: La reserva no se puede cancelar en su estado actual
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
+  /api/v1/host/orders/{id}/arrival:
+    post:
+      operationId: HostController_llegada
+      summary: 'Check-in en recepción: el huésped llegó'
+      description: >-
+        Solo reservas confirmadas del canal Booking. Marca la llegada, asigna habitación y avisa a Booking (POST
+        /api/v2/reservas/{id}/checkin). Idempotente. Si Booking no responde, `booking_notificado` es false y el aviso se
+        reintenta solo.
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '409':
+          description: La reserva no es del canal Booking o no está confirmada
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
+  /api/v1/host/orders/{id}/available-rooms:
+    get:
+      operationId: HostController_habitacionesLibres
+      summary: 'Datos del check-in: habitación ya asignada y tipos libres por si llegaron más huéspedes'
+      description: >-
+        La habitación se fija al crear la reserva; en recepción no se elige. Las sugerencias sirven para reservar otra
+        habitación.
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
+  /api/v1/host/orders/{id}/departure:
+    post:
+      operationId: HostController_salida
+      summary: 'Check-out en recepción: el huésped salió'
+      description: >-
+        Solo reservas del canal Booking con check-in. Completa la reserva, deja la habitación EN_PREPARACION y avisa a
+        Booking. Idempotente.
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '409':
+          description: La reserva no es del canal Booking, aún no hizo check-in o no admite check-out
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
+  /api/v1/host/accommodations/{codigo}/rooms:
+    get:
+      operationId: HostController_habitaciones
+      summary: Habitaciones de un hotel con su estado
+      parameters:
+        - name: codigo
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
+  /api/v1/host/accommodations/{codigo}/rooms/{id}:
+    patch:
+      operationId: HostController_estadoHabitacion
+      summary: El dueño cambia el estado de una habitación (EN_PREPARACION ↔ DISPONIBLE)
+      parameters:
+        - name: codigo
+          required: true
+          in: path
+          schema:
+            type: number
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '409':
+          description: 'La habitación está ocupada: se libera con el check-out'
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
+  /api/v1/host/orders/sync:
+    post:
+      operationId: HostController_sincronizar
+      summary: Reintenta ahora los avisos pendientes a Booking (check-in y check-out)
+      description: El mismo trabajo corre solo cada 30 s; este botón lo adelanta desde el mostrador.
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
   /api/v1/host/income:
     get:
       operationId: HostController_ingresos
-      summary: Ingresos por mes (v_ingresos_anfitrion)
+      summary: Ingresos por mes con desglose (neto, impuestos y bruto)
       parameters: []
       responses:
         '200':
@@ -1293,6 +1435,55 @@ paths:
             minimum: 0
             default: 0
             type: number
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Administración
+      security:
+        - bearer: []
+  /api/v1/admin/events/status:
+    get:
+      operationId: AdminController_estadoEventos
+      summary: 'Estado del flujo de eventos: outbox pendiente o en cuarentena y mensajes en cada DLQ'
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Administración
+      security:
+        - bearer: []
+  /api/v1/admin/events/dlq/{consumidor}/replay:
+    post:
+      operationId: AdminController_reprocesarDlq
+      summary: >-
+        Reprocesar la DLQ de un consumidor (auditoria, notificaciones, stock): devuelve hasta `limite` mensajes a su
+        cola
+      parameters:
+        - name: consumidor
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReprocesarDlqDto'
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Administración
+      security:
+        - bearer: []
+  /api/v1/admin/events/outbox/retry:
+    post:
+      operationId: AdminController_reactivarOutbox
+      summary: Sacar de cuarentena los eventos del outbox que superaron el tope de intentos
+      parameters: []
       responses:
         '200':
           description: ''
@@ -2987,3 +3178,14 @@ components:
           pattern: FECHA
       required:
         - vigente_hasta
+    ReprocesarDlqDto:
+      type: object
+      properties:
+        limite:
+          type: number
+          description: Cuántos mensajes devolver a la cola principal en esta llamada (1 a 500; por defecto 100).
+          default: 100
+          minimum: 1
+          maximum: 500
+      required:
+        - limite

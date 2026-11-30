@@ -140,6 +140,53 @@ paths:
         - Administración
       security:
         - bearer: []
+  /api/v1/admin/events/status:
+    get:
+      operationId: AdminController_estadoEventos
+      summary: 'Estado del flujo de eventos: outbox pendiente o en cuarentena y mensajes en cada DLQ'
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Administración
+      security:
+        - bearer: []
+  /api/v1/admin/events/dlq/{consumidor}/replay:
+    post:
+      operationId: AdminController_reprocesarDlq
+      summary: 'Reprocesar la DLQ de un consumidor (auditoria, notificaciones, stock): devuelve hasta `limite` mensajes a su cola'
+      parameters:
+        - name: consumidor
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReprocesarDlqDto'
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Administración
+      security:
+        - bearer: []
+  /api/v1/admin/events/outbox/retry:
+    post:
+      operationId: AdminController_reactivarOutbox
+      summary: Sacar de cuarentena los eventos del outbox que superaron el tope de intentos
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Administración
+      security:
+        - bearer: []
   /api/v1/admin/jobs/{nombre}/ejecutar:
     post:
       operationId: AdminController_ejecutar
@@ -183,6 +230,17 @@ components:
       bearerFormat: JWT
       type: http
   schemas:
+    ReprocesarDlqDto:
+      type: object
+      properties:
+        limite:
+          type: number
+          description: Cuántos mensajes devolver a la cola principal en esta llamada (1 a 500; por defecto 100).
+          default: 100
+          minimum: 1
+          maximum: 500
+      required:
+        - limite
     WebhookSubscription:
       type: object
       properties:

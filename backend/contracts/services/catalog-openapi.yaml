@@ -330,6 +330,47 @@ paths:
         - Catálogo (ADMIN)
       security:
         - bearer: []
+  /api/v1/host/accommodations/{codigo}/rooms:
+    get:
+      operationId: HostController_habitaciones
+      summary: Habitaciones de un hotel con su estado
+      parameters:
+        - name: codigo
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '200':
+          description: ''
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
+  /api/v1/host/accommodations/{codigo}/rooms/{id}:
+    patch:
+      operationId: HostController_estadoHabitacion
+      summary: El dueño cambia el estado de una habitación (EN_PREPARACION ↔ DISPONIBLE)
+      parameters:
+        - name: codigo
+          required: true
+          in: path
+          schema:
+            type: number
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+        '409':
+          description: 'La habitación está ocupada: se libera con el check-out'
+      tags:
+        - Catálogo (ADMIN)
+      security:
+        - bearer: []
   /api/v1/host/reviews:
     get:
       operationId: HostController_resenas
