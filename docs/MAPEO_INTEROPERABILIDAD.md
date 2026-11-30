@@ -41,7 +41,7 @@ Cómo se traduce el modelo canónico de Posada EC a cada vocabulario externo. Lo
 | `nombre` | `Offer.name`, `itemOffered.name` | |
 | `codigo` | `itemOffered.identifier` | `itemOffered` es `HotelRoom` |
 | `precioBaseNoche` (texto `"80.00"`) | `Offer.price` (número) | |
-| `currency` de la respuesta | `Offer.priceCurrency` | si falta, no se emiten ofertas (no se inventa moneda) |
+| moneda del catálogo (`USD`, constante del interceptor) | `Offer.priceCurrency` | el JSON por defecto no cambia; `jsonLdHabitaciones` sin moneda no emite ofertas |
 | `habitacionesDisponibles` | `Offer.availability` `InStock` / `SoldOut` | |
 | `capacidadAdultos`, camas, totales | — | sin equivalente verificado en `Offer`/`HotelRoom` |
 

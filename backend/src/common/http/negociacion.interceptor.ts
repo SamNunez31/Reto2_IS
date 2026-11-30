@@ -6,6 +6,8 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { aHal, jsonLdAlojamiento, jsonLdHabitaciones, jsonLdOrden } from './representaciones';
 
+const MONEDA_CATALOGO = 'USD';
+
 export type TipoRecurso = 'orden' | 'alojamiento' | 'habitaciones';
 const CLAVE = 'representacion:tipo';
 
@@ -64,7 +66,8 @@ export class NegociacionInterceptor implements NestInterceptor {
       map((cuerpo) => {
         if (cuerpo === undefined || cuerpo === null) return cuerpo;
         res.type(elegido);
-        const recurso = cuerpo as Record<string, unknown>;
+        // El JSON por defecto no lleva moneda (contrato v2); en las variantes negociadas los precios se declaran en la moneda del catálogo.
+        const recurso = tipoRecurso === 'habitaciones' ? { currency: MONEDA_CATALOGO, ...(cuerpo as Record<string, unknown>) } : (cuerpo as Record<string, unknown>);
         if (elegido === HAL) return aHal(recurso, tipoRecurso === 'habitaciones' ? ['habitaciones'] : []);
         if (tipoRecurso === 'orden') return jsonLdOrden(recurso);
         return tipoRecurso === 'habitaciones' ? jsonLdHabitaciones(recurso) : jsonLdAlojamiento(recurso);

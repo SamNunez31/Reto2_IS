@@ -18,4 +18,4 @@ Contexto de cada pregunta en [`RETO3_AUDITORIA.md`](RETO3_AUDITORIA.md).
 
 ## Hallazgo de moneda en tarifas (2026-11-30)
 
-12. `GET /api/v2/alojamientos/{id}/habitaciones` devuelve `precioBaseNoche` como texto sin moneda. Añadimos `currency: "USD"` en la raíz (aditivo, el contrato ubica la moneda de `Money` en `currency`). ¿Es aceptable o debe ir por tarifa?
+12. `GET /api/v2/alojamientos/{id}/habitaciones` devuelve `precioBaseNoche` sin moneda y el contrato no declara `currency`. Mantenemos el JSON por defecto igual al contrato y solo declaramos USD en las variantes JSON-LD/HAL. ¿Debe el contrato incluir la moneda por tarifa?
