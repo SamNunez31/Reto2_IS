@@ -7,6 +7,7 @@ import { logJson } from '../../common/logging/log-json';
 import { esBulkheadLleno, esCircuitoAbierto, esperaConJitter, resilienciaBooking } from '../../common/resiliencia/booking-resiliencia';
 import { hoyEcuador } from '../../common/http/respuestas';
 import { DbService } from '../../database/db.service';
+import { ackDesdeHttp, aCuerpoRestStock, aMensajeStock, motivoBooking } from '../integracion/booking-adapter';
 import { BusEventos, busEnMemoria, EventoNegocio } from '../jobs/bus-eventos';
 
 export interface StockUpdateMessage {
@@ -54,15 +55,6 @@ type InventoryClientCtor = new (target: string, creds: grpc.ChannelCredentials) 
 
 /** Eventos de reserva que cambian el stock (cualquier canal: Booking o el marketplace propio). */
 const EVENTOS_QUE_CAMBIAN_STOCK = new Set(['ReservaCreada', 'ReservaConfirmada', 'ReservaCancelada', 'ReservaRechazada', 'ReservaExpirada', 'EstanciaCompletada']);
-/** Motivo (`reason`) que se informa a Booking en el canal REST. Confirmar con Booking los valores aceptados. */
-const MOTIVO_POR_EVENTO: Record<string, string> = {
-  ReservaCreada: 'ORDER_CREATED',
-  ReservaConfirmada: 'ORDER_CREATED',
-  ReservaCancelada: 'ORDER_CANCELLED',
-  ReservaRechazada: 'ORDER_CANCELLED',
-  ReservaExpirada: 'ORDER_EXPIRED',
-  EstanciaCompletada: 'STAY_COMPLETED',
-};
 /** Correlación de la petición activa como metadata gRPC (vacía fuera de una petición). */
 function metadataCorrelacion(): grpc.Metadata {
   const md = new grpc.Metadata();
@@ -137,7 +129,7 @@ export class StockGrpcService implements OnModuleInit {
     if (!EVENTOS_QUE_CAMBIAN_STOCK.has(e.tipo)) return;
     const reservaId = e.payload?.reservaId;
     if (typeof reservaId !== 'string') return;
-    const envio = this.enviarReserva(reservaId, MOTIVO_POR_EVENTO[e.tipo] ?? 'MANUAL_ADJUSTMENT').then(({ pendientes }) => {
+    const envio = this.enviarReserva(reservaId, motivoBooking(e.tipo)).then(({ pendientes }) => {
       if (pendientes > 0) throw new Error(`stock sin enviar: ${pendientes} noche(s) de la reserva ${reservaId}`);
     });
     const registrado = envio.catch((err: unknown) => {
@@ -185,15 +177,7 @@ export class StockGrpcService implements OnModuleInit {
       [unidadId, entrada, salida],
     );
     const ahora = Date.now();
-    return filas.map((f) => ({
-      service_id: this.serviceId,
-      item_id: f.item,
-      date: f.fecha,
-      time_slot: f.hora.slice(0, 5),
-      available_units: f.libres,
-      timestamp: ahora,
-      slot_id: `slot-${f.fecha.replace(/-/g, '')}-${f.hora.slice(0, 5).replace(':', '')}`, // slot-YYYYMMDD-HHMM
-    }));
+    return filas.map((f) => aMensajeStock({ item: f.item, fecha: f.fecha, hora: f.hora, libres: f.libres }, this.serviceId, ahora));
   }
 
   async publicarRango(unidadId: string, entrada: string, salida: string, motivo = 'MANUAL_ADJUSTMENT'): Promise<number> {
@@ -277,15 +261,10 @@ export class StockGrpcService implements OnModuleInit {
     const r = await fetch(`${this.urlRest}/api/v3/inventory/stock`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(llave ? { 'x-api-key': llave } : {}), ...cabecerasCorrelacion() },
-      body: JSON.stringify({ item_id: m.item_id, available_units: m.available_units, date: m.date, reason: m.reason ?? 'MANUAL_ADJUSTMENT' }),
+      body: JSON.stringify(aCuerpoRestStock(m)),
       signal: AbortSignal.timeout(PLAZO_MS + 2000),
     });
-    if (r.ok) return { success: true, message: 'OK', processed_at: Date.now(), error_code: 'OK', current_available: m.available_units };
-    const detalle = (await r.text().catch(() => '')).slice(0, 200);
-    // 404: item no registrado en Booking; 409: dato más nuevo ya aplicado; 408, 429 y 5xx se reintentan; otros 4xx no.
-    const definitivo = r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429;
-    const codigo = r.status === 404 ? 'ITEM_NOT_FOUND' : r.status === 409 ? 'STALE_TIMESTAMP_IGNORED' : definitivo ? 'INVALID_SLOT' : `HTTP_${r.status}`;
-    return { success: false, message: `HTTP ${r.status} ${detalle}`, processed_at: Date.now(), error_code: codigo, current_available: 0 };
+    return ackDesdeHttp(r, r.ok ? '' : (await r.text().catch(() => '')).slice(0, 200), m.available_units);
   }
 
   /** Una llamada de stock por el canal activo (REST o gRPC unario, plazo de 3 s). */

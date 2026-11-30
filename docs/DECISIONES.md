@@ -66,3 +66,13 @@ Decisiones ya tomadas al inicio del Reto 3.
 - **Solo se marcan las transacciones** (`transaccion`/`simular`): todas las escrituras que emiten eventos pasan por ahí. Una escritura suelta fuera de transacción saldría sin `traza_id` (se degrada a `correlacion_id`, no falla).
 - **Límites conocidos:** el aviso de check-in a Booking sigue usando un id sintético (`checkin-<reserva>-<intento>`) porque lo envía un job desacoplado de la petición de recepción; el frontend Angular todavía no envía `X-Correlation-Id` (Kong lo genera); los errores v1 no lo ponen en el cuerpo; la cabecera `traceparent` entrante no se propaga más allá de usar su trace-id.
 - **Verificado en Postgres real:** trigger y columna se ejecutaron en PGlite (dos veces, idempotente): la marca de la transacción llega a la fila, no se filtra a la siguiente transacción y una `traza_id` explícita se respeta.
+
+## D-08. Negociación de contenido (`Accept`) e interoperabilidad semántica
+
+- **Decisión:** `GET /api/v1/orders/{orderId}` y `GET /api/v2/alojamientos/{id}` negocian la representación por `Accept`: `application/json` (por defecto, sin cambios), `application/hal+json` (enlaces como `{href}`) y `application/ld+json` (schema.org: `LodgingReservation` / `LodgingBusiness`). Un `Accept` que solo pide otros tipos responde 406 `application/problem+json`; `*/*`, `application/*`, ausencia de `Accept` o un navegador (`text/html,…,*/*;q=0.8`) reciben el JSON de siempre. La respuesta lleva `Vary: Accept`.
+- **Aditivo:** quien no manda `Accept` no ve diferencia. La implementación son proyecciones puras del JSON canónico (`common/http/representaciones.ts`) aplicadas por un interceptor por ruta (`@Representacion`); no se toca el servicio ni la BD.
+- **ETag (v2):** el ETag débil incluye la variante negociada cuando no es JSON plano, para que una caché no sirva JSON-LD a quien pidió JSON; el del JSON plano no cambia.
+- **Privacidad:** el JSON-LD de la orden no incluye datos del huésped (ni identificación ni correo); solo reserva, fechas, importe y alojamiento.
+- **Adaptador de Booking:** el vocabulario de Booking (motivo `reason`, `item_id`, `slot_id`, cuerpo REST, traducción de códigos HTTP a códigos de acuse) vive en `modules/integracion/booking-adapter.ts`, con el puerto `PuertoStockBooking`. `stock-grpc.service.ts` lo usa y ya no conoce el formato del socio. Comportamiento idéntico (pruebas del servicio sin cambios).
+- **Mapa de campos:** `docs/MAPEO_INTEROPERABILIDAD.md`.
+- **Fuera de alcance:** otros recursos (búsqueda, listados) no negocian; HAL no añade `_embedded` ni plantillas; el JSON-LD no declara un `@context` propio con términos de Posada.
