@@ -76,3 +76,12 @@ Decisiones ya tomadas al inicio del Reto 3.
 - **Adaptador de Booking:** el vocabulario de Booking (motivo `reason`, `item_id`, `slot_id`, cuerpo REST, traducción de códigos HTTP a códigos de acuse) vive en `modules/integracion/booking-adapter.ts`, con el puerto `PuertoStockBooking`. `stock-grpc.service.ts` lo usa y ya no conoce el formato del socio. Comportamiento idéntico (pruebas del servicio sin cambios).
 - **Mapa de campos:** `docs/MAPEO_INTEROPERABILIDAD.md`.
 - **Fuera de alcance:** otros recursos (búsqueda, listados) no negocian; HAL no añade `_embedded` ni plantillas; el JSON-LD no declara un `@context` propio con términos de Posada.
+
+## D-09. Pipeline de reporte (ETL ligero)
+
+- **Decisión:** script versionado `npm run pipeline:reporte` que extrae por API, valida calidad, consolida, carga con upsert y publica `pipeline.reporte.completado` por el outbox. Detalle y justificación en `docs/PIPELINE.md`.
+- **Nombre del evento:** el libro de la semana 14 lo llama `pipeline.completado` y la guía de la fase 5 pide un nombre semántico específico; se usa `pipeline.reporte.completado`.
+- **Dos tablas nuevas** (`pipeline_ocupacion`, `pipeline_dead_letter`) en `database/migracion_pipeline_reporte.sql`. El arranque del backend validaba 28–31 tablas; ahora acepta hasta 33 (con o sin la migración).
+- **Evento por el outbox y no directo a RabbitMQ:** reutiliza reintentos, tope de intentos, DLQ, correlación y métricas ya hechos; el script no necesita conexión AMQP.
+- **Carga y evento en transacciones distintas:** si el evento no se encola, el reporte ya existe; se vuelve a ejecutar (idempotente) y se encola.
+- **Fuera de alcance:** exponer el reporte como API; programación automática; adaptadores por fuente (solo hay dos fuentes y ambas son la API propia).

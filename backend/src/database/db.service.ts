@@ -8,7 +8,8 @@ export type Consulta = <T>(sql: string, params?: unknown[]) => Promise<T[]>;
 // 31 con evento_procesado (10_evento_procesado.sql). 25 base + cotizacion_v2 y orden_v2 (04) + contrato_promociones (05_v2_checkin.sql) = 28; + cliente_v2 (06) = 29; + habitacion (07) = 30.
 // Se aceptan todas para poder desplegar la imagen antes o después de ejecutar cada migración sin que el servicio se niegue a arrancar.
 export const TABLAS_ESPERADAS = 31;
-export const TABLAS_ACEPTADAS: readonly number[] = [28, 29, 30, 31];
+// 32 y 33: BD con migracion_pipeline_reporte.sql aplicada (añade pipeline_ocupacion y pipeline_dead_letter).
+export const TABLAS_ACEPTADAS: readonly number[] = [28, 29, 30, 31, 32, 33];
 
 /**
  * Acceso a datos: SQL parametrizado sobre el DataSource de TypeORM.

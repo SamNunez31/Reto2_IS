@@ -43,3 +43,16 @@ describe('DbService: la traza viaja a la BD', () => {
     expect(orden).toEqual(['connect', 'begin', MARCA, 'rollback', 'release']);
   });
 });
+
+describe('DbService: verificación de tablas al arrancar', () => {
+  const conTablas = (n: number) => {
+    const qr = { release: jest.fn(), query: jest.fn(async () => ({ records: [{ n }] })) };
+    return new DbService({ createQueryRunner: () => qr } as never);
+  };
+  it.each([31, 33])('acepta %i tablas (antes y después de la migración del pipeline de reporte)', async (n) => {
+    await expect(conTablas(n).onApplicationBootstrap()).resolves.toBeUndefined();
+  });
+  it.each([27, 34])('rechaza %i tablas', async (n) => {
+    await expect(conTablas(n).onApplicationBootstrap()).rejects.toThrow(/tablas en booking/);
+  });
+});

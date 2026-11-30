@@ -28,6 +28,7 @@ services:
       - ../../database/migracion_outbox_tope.sql:/docker-entrypoint-initdb.d/12.sql:ro
       - ../../database/migracion_moneda_eventos.sql:/docker-entrypoint-initdb.d/13.sql:ro
       - ../../database/migracion_traza_eventos.sql:/docker-entrypoint-initdb.d/14.sql:ro
+      - ../../database/migracion_pipeline_reporte.sql:/docker-entrypoint-initdb.d/15.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d posada_evid']
       interval: 2s

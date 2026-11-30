@@ -79,6 +79,9 @@ channels:
   alojamientos.stock.cambiado:
     description: Cupo absoluto de una unidad en una noche. Hoy el servicio de integración lo empuja a Booking por REST (POST /api/v3/inventory/stock) o gRPC; este evento aún no se emite en el outbox.
     publish: { x-publicador: reservations, x-consumidores: [integration], message: { $ref: '#/components/messages/StockCambiado' } }
+  pipeline.reporte.completado:
+    description: Terminó una corrida del pipeline de reporte de ocupación e ingresos (carga ya confirmada). Lo emite el script `npm run pipeline:reporte` por el outbox; no es un evento de reserva.
+    publish: { x-publicador: pipeline, x-consumidores: [auditoria], message: { $ref: '#/components/messages/PipelineReporteCompletado' } }
 
 components:
   messages:
@@ -172,6 +175,11 @@ components:
       x-estado: propuesto
       headers: { $ref: '#/components/schemas/EnvelopeHeaders' }
       payload: { $ref: '#/components/schemas/StockCambiadoPayload' }
+    PipelineReporteCompletado:
+      name: PipelineReporteCompletado
+      x-tipo-outbox: pipeline.reporte.completado
+      headers: { $ref: '#/components/schemas/EnvelopeHeaders' }
+      payload: { $ref: '#/components/schemas/PipelineReportePayload' }
 
   schemas:
     EnvelopeHeaders:
@@ -272,3 +280,15 @@ components:
         fecha: { type: string, format: date }
         disponibles: { type: integer, minimum: 0 }
         emitidoEnMs: { type: integer, format: int64, description: 'Epoch en ms. Booking descarta valores menores al último que procesó.' }
+    PipelineReportePayload:
+      type: object
+      description: Resumen de la corrida. `agregado` es `reporte` y `agregado_id` = `correlacion_id` = `corrida_id`.
+      required: [corrida_id, alojamientos_leidos, reservas_leidas, filas_cargadas, rechazadas, duplicados_descartados, duracion_ms]
+      properties:
+        corrida_id: { type: string, format: uuid }
+        alojamientos_leidos: { type: integer, minimum: 0 }
+        reservas_leidas: { type: integer, minimum: 0 }
+        filas_cargadas: { type: integer, minimum: 0, description: 'Filas de pipeline_ocupacion (una por alojamiento).' }
+        rechazadas: { type: integer, minimum: 0, description: 'Registros enviados a pipeline_dead_letter por no pasar la calidad.' }
+        duplicados_descartados: { type: integer, minimum: 0 }
+        duracion_ms: { type: integer, minimum: 0 }

@@ -25,6 +25,7 @@
     "test:roles": "node scripts/prueba-rol-servicio.cjs",
     "token:servicio": "node scripts/token-servicio.js",
     "stock:cargar": "nest build && node dist/scripts/cargar-stock.js",
+    "pipeline:reporte": "nest build && node dist/pipelines/reporte/cli.js",
     "stock:falso": "node scripts/servidor-stock-falso.cjs",
     "test:v2": "node scripts/prueba-v2.cjs",
     "test": "jest"
