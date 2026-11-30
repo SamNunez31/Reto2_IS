@@ -6,7 +6,7 @@ import { noEncontrado } from '../../common/problem/problem';
 import { Consulta, DbService } from '../../database/db.service';
 import { NotificadorCheckin } from '../integracion/notificador-checkin';
 import { NotificadorCheckout } from '../integracion/notificador-checkout';
-import { BusEventos, EventoNegocio } from './bus-eventos';
+import { BusEventos, esErrorDeInfraestructura, EventoNegocio } from './bus-eventos';
 
 export const JOBS = ['completar-estancias', 'publicar-outbox', 'purgar-idempotencia', 'notificar-checkin'] as const;
 export type NombreJob = (typeof JOBS)[number];
@@ -18,6 +18,12 @@ const LLAVE: Record<NombreJob, number> = {
   'purgar-idempotencia': 71004,
   'notificar-checkin': 71005,
 };
+
+/** Intentos de publicación por evento antes de la cuarentena (OUTBOX_MAX_INTENTOS; ausente o inválido = 5). */
+export function maxIntentosOutbox(): number {
+  const n = Number(process.env.OUTBOX_MAX_INTENTOS);
+  return Number.isInteger(n) && n >= 1 ? n : 5;
+}
 
 export interface ResultadoJob {
   job: NombreJob;
@@ -104,16 +110,41 @@ export class JobsService {
     }
   }
 
-  /** Outbox: lee eventos no publicados, los entrega al bus y marca publicado_en (en la misma transacción). */
+  /**
+   * Outbox: lee eventos pendientes (sin cuarentena), los entrega al bus y marca publicado_en (misma transacción).
+   * Cada evento se juzga por separado: los que salen se marcan aunque otro falle. Al que falla por culpa propia
+   * (el broker lo rechaza) se le cuenta un intento y, al llegar al tope, queda en cuarentena (fallido_en).
+   * Los fallos del broker (caído, sin confirmar) no gastan intentos; si por eso no sale ninguno, se lanza el error
+   * y el lote queda pendiente para la siguiente corrida.
+   */
   private async publicarOutbox(q: Consulta): Promise<number> {
     const eventos = await q<EventoNegocio>(
       `SELECT id, tipo, agregado, agregado_id, correlacion_id, payload, created_at
-         FROM evento_outbox WHERE publicado_en IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`,
+         FROM evento_outbox WHERE publicado_en IS NULL AND fallido_en IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`,
     );
     if (!eventos.length) return 0;
-    // Confirmación del broker por evento; si alguno falla, lanza y el outbox queda pendiente (no se marca publicado_en)
-    await Promise.all(eventos.map((e) => this.bus.publicar(e)));
-    await q(`UPDATE evento_outbox SET publicado_en = now() WHERE id = ANY($1::bigint[])`, [eventos.map((e) => e.id)]);
-    return eventos.length;
+    const resultados = await Promise.allSettled(eventos.map((e) => this.bus.publicar(e)));
+    const publicados: number[] = [];
+    const propios: { id: number; error: string }[] = [];
+    let infra: unknown;
+    resultados.forEach((r, i) => {
+      if (r.status === 'fulfilled') publicados.push(eventos[i].id);
+      else if (esErrorDeInfraestructura(r.reason)) infra ??= r.reason;
+      else propios.push({ id: eventos[i].id, error: (r.reason instanceof Error ? r.reason.message : String(r.reason)).slice(0, 500) });
+    });
+    if (!publicados.length && !propios.length) throw infra; // solo infraestructura: nada que guardar, el lote sigue pendiente
+    if (publicados.length) await q(`UPDATE evento_outbox SET publicado_en = now() WHERE id = ANY($1::bigint[])`, [publicados]);
+    const tope = maxIntentosOutbox();
+    for (const f of propios) {
+      await q(
+        `UPDATE evento_outbox
+            SET intentos_publicacion = intentos_publicacion + 1, ultimo_error = $2,
+                fallido_en = CASE WHEN intentos_publicacion + 1 >= $3 THEN now() END
+          WHERE id = $1`,
+        [f.id, f.error, tope],
+      );
+      logJson('warn', 'outbox_evento_fallido', { evento_id: f.id, error: f.error, tope });
+    }
+    return publicados.length;
   }
 }
