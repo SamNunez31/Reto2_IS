@@ -1,6 +1,6 @@
-import { randomUUID } from 'crypto';
 import { NextFunction, Request, Response } from 'express';
 import { construirProblema } from '../problem/problem';
+import { correlacionDeCabeceras, ejecutarConCorrelacion } from '../correlacion/contexto';
 import { logJson } from '../logging/log-json';
 
 declare module 'express-serve-static-core' {
@@ -9,12 +9,12 @@ declare module 'express-serve-static-core' {
   }
 }
 
-const CORRELACION_VALIDA = /^[A-Za-z0-9._:-]{4,64}$/;
-
-/** Toma X-Correlation-Id del cliente (si es válido) o genera uno; lo devuelve y registra la petición. */
+/**
+ * Toma X-Correlation-Id del cliente (o el trace-id de un `traceparent`; si no, genera uno), lo devuelve, registra la petición
+ * y deja el id en el contexto asíncrono: todo lo que ocurra durante la petición (logs, BD, eventos) lo hereda.
+ */
 export function correlacionMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const recibido = req.header('x-correlation-id');
-  const id = recibido && CORRELACION_VALIDA.test(recibido) ? recibido : randomUUID();
+  const id = correlacionDeCabeceras(req.header('x-correlation-id'), req.header('traceparent'));
   req.correlationId = id;
   res.setHeader('X-Correlation-Id', id);
   const inicio = Date.now();
@@ -27,7 +27,7 @@ export function correlacionMiddleware(req: Request, res: Response, next: NextFun
       ms: Date.now() - inicio,
     });
   });
-  next();
+  ejecutarConCorrelacion(id, next);
 }
 
 /** En producción (detrás del proxy/ingress) redirige HTTP -> HTTPS. */
