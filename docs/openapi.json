@@ -536,6 +536,7 @@
       "get": {
         "operationId": "AlojamientosController_getOrder",
         "summary": "Obtener detalles de la orden",
+        "description": "Negociación de contenido por `Accept`: `application/json` (por defecto), `application/hal+json` (enlaces HAL) o `application/ld+json` (schema.org LodgingReservation). Otro tipo → 406.",
         "parameters": [
           {
             "name": "orderId",
