@@ -106,7 +106,10 @@ export class NotificadorCheckout {
       [MAX_INTENTOS, limite],
     );
     let enviados = 0;
-    for (const { id } of ids) if (await this.notificar(id)) enviados++;
+    for (const { id } of ids) {
+      if (resilienciaBooking.abierto) break; // el breaker se abrió a mitad del lote: no se reclaman más filas ni se gastan intentos
+      if (await this.notificar(id)) enviados++;
+    }
     return enviados;
   }
 }

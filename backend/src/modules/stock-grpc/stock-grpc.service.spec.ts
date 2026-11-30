@@ -1,7 +1,8 @@
 import { crearResilienciaBooking, ResilienciaBooking } from '../../common/resiliencia/booking-resiliencia';
+import * as grpc from '@grpc/grpc-js';
 import { DbService } from '../../database/db.service';
 import { BusEventos, Consumidor, EventoNegocio } from '../jobs/bus-eventos';
-import { StockGrpcService } from './stock-grpc.service';
+import { esErrorGrpcDefinitivo, StockGrpcService } from './stock-grpc.service';
 
 /** Cada prueba usa un breaker nuevo: la instancia compartida acumularía fallos entre pruebas. */
 let mockResiliencia: ResilienciaBooking;
@@ -157,5 +158,19 @@ describe('Stock: breaker, bulkhead y jitter hacia Booking', () => {
     await expect(consumidor()(EVENTO)).rejects.toThrow('stock sin enviar');
     const plazos = espera.mock.calls.map((c) => c[1]);
     expect(plazos).toEqual(expect.arrayContaining([250, 500]));
+  });
+});
+
+describe('esErrorGrpcDefinitivo', () => {
+  it.each([grpc.status.INVALID_ARGUMENT, grpc.status.NOT_FOUND, grpc.status.PERMISSION_DENIED, grpc.status.UNAUTHENTICATED, grpc.status.UNIMPLEMENTED])(
+    'el estado gRPC %i es definitivo: no debe abrir el breaker',
+    (code) => expect(esErrorGrpcDefinitivo({ code })).toBe(true),
+  );
+  it.each([grpc.status.UNAVAILABLE, grpc.status.DEADLINE_EXCEEDED, grpc.status.INTERNAL])('el estado gRPC %i es recuperable: sí cuenta como fallo', (code) =>
+    expect(esErrorGrpcDefinitivo({ code })).toBe(false),
+  );
+  it('un error de red o sin código no es definitivo', () => {
+    expect(esErrorGrpcDefinitivo(new TypeError('fetch failed'))).toBe(false);
+    expect(esErrorGrpcDefinitivo(undefined)).toBe(false);
   });
 });

@@ -48,7 +48,7 @@ const silencio = (booking, quieto) =>
     out.titulo('B. Booking se recupera');
     booking.modo.estado = 200;
     const antes = booking.recibidas.length;
-    await E.dormir(35_000); // más que BOOKING_BREAKER_SEMIABIERTO_MS (30 s por defecto)
+    await E.dormir(12_000); // más que BOOKING_BREAKER_SEMIABIERTO_MS (8 s por defecto)
     const r = await E.crearOrden(await E.prepararOrden(c, { desde: 80, noches: NOCHES }));
     if (r.estado !== 201) throw new Error(`orders/create ${r.estado}: ${JSON.stringify(r.json)}`);
     await esperar(() => booking.recibidas.length >= antes + NOCHES, 60_000, 'el stock de la orden nueva');

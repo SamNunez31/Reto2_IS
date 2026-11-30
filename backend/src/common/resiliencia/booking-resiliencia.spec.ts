@@ -1,8 +1,9 @@
+import { ESPERA_REINTENTO_MS, PREFETCH } from '../../modules/jobs/topologia-eventos';
 import { configDesdeEntorno, crearResilienciaBooking, esBulkheadLleno, esCircuitoAbierto, esperaConJitter, ResilienciaBooking } from './booking-resiliencia';
 
 jest.mock('../logging/log-json', () => ({ logJson: jest.fn() }));
 
-const CONFIG = { umbral: 0.5, ventanaMs: 30_000, minRps: 0.1, semiabiertoMs: 30_000, bulkheadMax: 10, bulkheadCola: 50 };
+const CONFIG = { umbral: 0.5, ventanaMs: 30_000, minRps: 0.1, semiabiertoMs: 8_000, bulkheadMax: 10, bulkheadCola: 200 };
 const fallar = (): Promise<never> => Promise.reject(new Error('Booking caído'));
 
 async function abrir(r: ResilienciaBooking): Promise<void> {
@@ -92,5 +93,42 @@ describe('ResilienciaBooking', () => {
     expect(esBulkheadLleno(error)).toBe(true);
     liberar.forEach((f) => f());
     await Promise.all([p1, p2]);
+  });
+});
+
+describe('valores por defecto frente al bus de eventos', () => {
+  it('el breaker pasa a semiabierto antes de la siguiente entrega del bus (si no, un fallo corto manda el evento a la DLQ)', () => {
+    expect(configDesdeEntorno({}).semiabiertoMs).toBeLessThan(ESPERA_REINTENTO_MS);
+  });
+  it('el bulkhead absorbe la concurrencia máxima de stock (PREFETCH eventos x 10 noches) sin rechazar tráfico legítimo', () => {
+    const c = configDesdeEntorno({});
+    expect(c.bulkheadMax + c.bulkheadCola).toBeGreaterThanOrEqual(PREFETCH * 10);
+  });
+  it.each(['1', '2', '0', '-1', '50'])('un umbral fuera de (0, 1) (%s) usa el valor por defecto en vez de tumbar el arranque', (v) => {
+    expect(configDesdeEntorno({ BOOKING_BREAKER_UMBRAL: v }).umbral).toBe(0.5);
+    expect(() => crearResilienciaBooking(configDesdeEntorno({ BOOKING_BREAKER_UMBRAL: v }))).not.toThrow();
+  });
+  it.each(['0', '2.5', '-3'])('un bulkhead máximo inválido (%s) usa el valor por defecto', (v) => {
+    expect(configDesdeEntorno({ BOOKING_BULKHEAD_MAX: v }).bulkheadMax).toBe(10);
+  });
+});
+
+describe('ResilienciaBooking: semiabierto sin llamadas y errores definitivos', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('abierto deja de ser true pasado semiabiertoMs aunque nadie llame (así un job puede hacer la llamada de prueba)', async () => {
+    const r = crearResilienciaBooking(CONFIG);
+    await abrir(r);
+    expect(r.abierto).toBe(true);
+    jest.advanceTimersByTime(CONFIG.semiabiertoMs + 1);
+    expect(r.abierto).toBe(false);
+  });
+
+  it('una excepción marcada como definitiva no cuenta para el breaker pero se relanza', async () => {
+    const r = crearResilienciaBooking(CONFIG);
+    const error = new Error('INVALID_ARGUMENT');
+    for (let i = 0; i < 10; i++) await expect(r.ejecutar(() => Promise.reject(error), { noCuenta: () => true })).rejects.toBe(error);
+    expect(r.estado).toBe('cerrado');
   });
 });

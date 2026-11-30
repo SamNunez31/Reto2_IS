@@ -183,13 +183,13 @@ describe('BusEventos: timeout de publicación', () => {
     await resultado;
   });
 
-  it('sin variable (o inválida) el plazo por defecto es 5000 ms', async () => {
+  it('sin variable (o inválida) el plazo por defecto es 15000 ms (más que un lote lento del outbox, menos que colgarse)', async () => {
     process.env.AMQP_PUBLICACION_TIMEOUT_MS = 'abc';
     const bus = new BusEventos(); await bus.onModuleInit();
     jest.useFakeTimers();
     estado.noConfirmar = true;
-    const resultado = expect(bus.publicar(evento)).rejects.toThrow('en 5000 ms');
-    jest.advanceTimersByTime(5000);
+    const resultado = expect(bus.publicar(evento)).rejects.toThrow('en 15000 ms');
+    jest.advanceTimersByTime(15000);
     await resultado;
   });
 

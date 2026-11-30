@@ -96,4 +96,19 @@ describe('NotificadorCheckin con breaker', () => {
     for (let i = 0; i < 10; i++) await n.notificar('11111111-1111-4111-8111-111111111111');
     expect(mockResiliencia.estado).toBe('cerrado');
   });
+
+  it('reintentarPendientes deja de reclamar filas en cuanto el breaker se abre a mitad del lote', async () => {
+    jest.spyOn(global, 'fetch').mockImplementation(async () => new Response('no', { status: 503 }));
+    let reclamos = 0;
+    const query = jest.fn(async (s: string) => {
+      if (/SELECT reserva_id/.test(s)) return Array.from({ length: 20 }, (_, i) => ({ id: `id-${i}` }));
+      if (/RETURNING checkin_notif_intentos/.test(s)) {
+        reclamos++;
+        return [{ intentos: 1 }];
+      }
+      return [];
+    });
+    await new NotificadorCheckin({ query, uno: async () => fila, transaccion: async () => ({}) } as unknown as DbService).reintentarPendientes(20);
+    expect(reclamos).toBeLessThan(6);
+  });
 });

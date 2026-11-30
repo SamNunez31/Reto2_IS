@@ -18,7 +18,7 @@ import {
 /** Plazo máximo para que el broker confirme una publicación (AMQP_PUBLICACION_TIMEOUT_MS; ausente o inválido = 5000 ms). */
 function plazoPublicacionMs(): number {
   const n = Number(process.env.AMQP_PUBLICACION_TIMEOUT_MS);
-  return Number.isFinite(n) && n > 0 ? n : 5000;
+  return Number.isFinite(n) && n > 0 ? n : 15_000;
 }
 
 /**

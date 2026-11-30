@@ -9,7 +9,7 @@ Estado: **código y pruebas unitarias hechos; la medición con contenedores NO s
 
 ## Qué se espera (hipótesis, no medido)
 - Sin breaker: hasta 2 noches × 18 = 36 peticiones por orden (hallazgo #3).
-- Con breaker: el total debe quedar muy por debajo; el breaker se abre y, tras `BOOKING_BREAKER_SEMIABIERTO_MS`, una llamada de prueba lo cierra al volver Booking.
+- Con breaker: el total debe quedar muy por debajo; el breaker se abre y, tras `BOOKING_BREAKER_SEMIABIERTO_MS` (8 s), una llamada de prueba lo cierra al volver Booking.
 
 ## Variables nuevas (todas opcionales)
-`BOOKING_BREAKER_UMBRAL=0.5`, `BOOKING_BREAKER_VENTANA_MS=30000`, `BOOKING_BREAKER_MIN_RPS=0.1`, `BOOKING_BREAKER_SEMIABIERTO_MS=30000`, `BOOKING_BULKHEAD_MAX=10`, `BOOKING_BULKHEAD_COLA=50`, `AMQP_PUBLICACION_TIMEOUT_MS=5000`.
+`BOOKING_BREAKER_UMBRAL=0.5`, `BOOKING_BREAKER_VENTANA_MS=30000`, `BOOKING_BREAKER_MIN_RPS=0.1`, `BOOKING_BREAKER_SEMIABIERTO_MS=8000`, `BOOKING_BULKHEAD_MAX=10`, `BOOKING_BULKHEAD_COLA=200`, `AMQP_PUBLICACION_TIMEOUT_MS=15000`.

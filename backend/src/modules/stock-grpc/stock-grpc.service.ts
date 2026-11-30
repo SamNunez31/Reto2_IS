@@ -62,6 +62,16 @@ const MOTIVO_POR_EVENTO: Record<string, string> = {
   ReservaExpirada: 'ORDER_EXPIRED',
   EstanciaCompletada: 'STAY_COMPLETED',
 };
+/** Estados gRPC en los que Booking rechazó la petición por sí misma (reintentar o abrir el breaker no sirve). */
+const ESTADOS_GRPC_DEFINITIVOS = new Set<number>([
+  grpc.status.INVALID_ARGUMENT, grpc.status.NOT_FOUND, grpc.status.ALREADY_EXISTS, grpc.status.PERMISSION_DENIED,
+  grpc.status.FAILED_PRECONDITION, grpc.status.OUT_OF_RANGE, grpc.status.UNIMPLEMENTED, grpc.status.UNAUTHENTICATED,
+]);
+export function esErrorGrpcDefinitivo(e: unknown): boolean {
+  const codigo = (e as { code?: unknown } | undefined)?.code;
+  return typeof codigo === 'number' && ESTADOS_GRPC_DEFINITIVOS.has(codigo);
+}
+
 const PLAZO_MS = 3000;
 const INTENTOS = 3;
 const CONCURRENCIA = 10;
@@ -223,6 +233,7 @@ export class StockGrpcService implements OnModuleInit {
       try {
         const ack = await resilienciaBooking.ejecutar(() => this.push(m), {
           esFallo: (r) => !r.success && (r.error_code ?? '').startsWith('HTTP_'),
+          noCuenta: esErrorGrpcDefinitivo,
         });
         if (ack.success || ack.error_code === 'OK') {
           this.contadores.enviados++;
