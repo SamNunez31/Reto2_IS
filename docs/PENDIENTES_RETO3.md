@@ -7,7 +7,7 @@ Estado al 30-nov-2026. Rama de trabajo: `feature/pipeline-reporte` (cadena: resi
 | # | Pendiente | Nota |
 |---|---|---|
 | 1 | ~~Job de ETL con `pipeline.reporte.completado` y fallback `degradado`~~ | **Hecho** (D-09, D-10, `docs/PIPELINE.md`). Falta ejecutarlo contra la API real y exponer el reporte como endpoint. |
-| 1b | `docs/GAMEDAY.md` (guion de los 2 experimentos de la fase 6) | Lo preparo yo; tú lo ejecutas. Aún no lo escribo. |
+| 1b | ~~`docs/GAMEDAY.md`~~ | **Escrito**; tú lo ejecutas (comandos sin probar). |
 | 2 | Decisión `SERVICE_API_KEY` / ingress (D-01) | Define cómo se protege la llamada entre servicios. |
 | 3 | Métricas de outbox y colas más allá de los gauges actuales | Hoy los gauges son por proceso y solo los llena `integration`. |
 | 4 | Pruebas Jest + Pact en CI | Falta correr `npm run pact:verificar` (nunca se ejecutó). |
@@ -21,7 +21,7 @@ Estado al 30-nov-2026. Rama de trabajo: `feature/pipeline-reporte` (cadena: resi
 2. **Aplicar las migraciones SQL** en Docker y en Supabase **antes de desplegar**, en este orden: `migracion_outbox_tope.sql`, `migracion_moneda_eventos.sql` (opcional), `migracion_traza_eventos.sql`, `migracion_pipeline_reporte.sql` (solo si vas a usar el pipeline). Son idempotentes y transaccionales. Solo se probaron en PGlite, nunca en Supabase.
 3. **Correr `npm ci && npm test` en tu máquina** antes de cualquier push (yo lo probé en una copia, no en tu entorno).
 4. **Hacer push** de la cadena de ramas cuando decidas (yo no hice ninguno).
-5. **Game day:** ejecutar `docs/GAMEDAY.md` (aún por escribir) y guardar tus capturas.
+5. **Game day:** ejecutar `docs/GAMEDAY.md` y guardar tus capturas.
 6. **Despliegue en Azure:** reservar el viernes 4-dic como día de margen.
 7. **Enviar `docs/PREGUNTAS_DOCENTE.md`** al docente. Prioridad: ¿se aceptan cambios aditivos con el backend congelado?, sincronización, librería del circuit breaker.
 8. **`docs/BITACORA_IA.md` con tus propias palabras** (Criterio 3, 20 %): qué decidiste tú, qué rechazaste de lo que propuso la IA y por qué. Yo no puedo escribirla por ti.
@@ -38,7 +38,6 @@ Estado al 30-nov-2026. Rama de trabajo: `feature/pipeline-reporte` (cadena: resi
 
 - Informe final (≥ 30 páginas).
 - Simulacro de defensa (11 preguntas).
-- `docs/GAMEDAY.md`.
 
 ## D. Sin verificar (decirlo así en la defensa)
 
