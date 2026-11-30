@@ -7,6 +7,7 @@ import { AppModule } from './app.module';
 import { crearValidationPipe } from './common/validation/validation';
 import { correlacionMiddleware, errorParserMiddleware, redireccionHttpsMiddleware } from './common/middleware/http-middlewares';
 import { rolServicioMiddleware } from './common/middleware/rol-servicio';
+import { gatewaySecretoMiddleware } from './common/middleware/gateway-secreto';
 import { auditoriaOperacionesMiddleware } from './common/logging/auditoria';
 import { metricasHandler, metricasMiddleware } from './common/metricas/metricas';
 import { esProduccion, origenesCors } from './config/entorno';
@@ -21,6 +22,7 @@ async function bootstrap() {
   app.use(correlacionMiddleware);
   app.use('/metrics', metricasHandler); // S10: Prometheus; NO se enruta por el gateway
   app.use(metricasMiddleware);
+  app.use(gatewaySecretoMiddleware); // D-01: con GATEWAY_SHARED_SECRET solo se atiende lo que llega por Kong
   app.use(auditoriaOperacionesMiddleware); // S11: auditoría de operaciones críticas /api/v2
   app.use(rolServicioMiddleware); // Reto 2: SERVICE_ROLE limita las rutas de cada microservicio
   if (produccion) app.use(redireccionHttpsMiddleware);
