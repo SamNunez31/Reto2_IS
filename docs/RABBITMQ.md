@@ -35,7 +35,7 @@ Consumidores: `auditoria` (todos los eventos) y `notificaciones` (eventos de res
 - **Idempotencia persistente**: tabla `evento_procesado (consumidor, evento_id)`. Un duplicado se ignora y se registra `evento_duplicado_ignorado`.
 - **Reintentos**: máx. 3 intentos con espera de 10 s; luego DLQ.
 - **Reconexión automática** de amqplib; al reconectar se vuelve a declarar la topología y a consumir.
-- **Trazabilidad**: `messageId` = id del evento, `correlationId` = correlación de la petición original.
+- **Trazabilidad**: `messageId` = id del evento, `correlationId` = correlación del flujo (id de la reserva) y, si el evento nació de una petición HTTP, cabecera `x-traza-id` y campo `traza_id` del cuerpo con su `X-Correlation-Id` (ver D-07).
 
 ## Operar la DLQ y el outbox (ADMIN)
 

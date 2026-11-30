@@ -26,6 +26,7 @@ services:
       - ./database/10_evento_procesado.sql:/docker-entrypoint-initdb.d/08_evento_procesado.sql:ro
       - ./database/migracion_outbox_tope.sql:/docker-entrypoint-initdb.d/09_outbox_tope.sql:ro
       - ./database/migracion_moneda_eventos.sql:/docker-entrypoint-initdb.d/10_moneda_eventos.sql:ro
+      - ./database/migracion_traza_eventos.sql:/docker-entrypoint-initdb.d/11_traza_eventos.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres -d posada_reto2']
       interval: 5s

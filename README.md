@@ -64,6 +64,8 @@ foreach ($f in 'migracion_admin_dueno','migracion_sin_reportes','datos_modo_inme
 
 **Tope de intentos del outbox (hallazgo 5):** ejecuta una vez `migracion_outbox_tope.sql` (añade 3 columnas a `evento_outbox`; idempotente, en una transacción; no cambia el número de tablas). Aplícala en Docker y en Supabase **antes** de desplegar el backend nuevo. Con `docker compose down -v` se crea sola.
 
+**Correlación de extremo a extremo (Reto 3):** ejecuta una vez `migracion_traza_eventos.sql` (añade `evento_outbox.traza_id`; idempotente, en una transacción) **antes** de desplegar el backend nuevo. Con `docker compose down -v` se crea sola. Opcional y aditiva: `migracion_moneda_eventos.sql` (añade `currency` a los eventos con importes).
+
 **Sin aeropuertos (2026-10-06):** ejecuta una vez `migracion_sin_aeropuertos.sql` (borra las tablas `aeropuerto` y `alojamiento_aeropuerto` y recrea `fn_buscar_alojamientos` sin filtros de aeropuerto; idempotente, en una transacción; deja 25 tablas). En Supabase: SQL Editor, pegar el archivo completo **antes** de desplegar el backend nuevo (el backend nuevo espera 25 tablas). En Docker:
 ```powershell
 Get-Content database\migracion_sin_aeropuertos.sql -Raw | docker exec -i booking_db_container psql -U postgres -d booking_db -v ON_ERROR_STOP=1
