@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- dobles de prueba de amqplib/registro sin tipado estricto */
+import { correlacionActual } from '../../common/correlacion/contexto';
 import { BusEventos, ErrorBrokerNoDisponible, esErrorDeInfraestructura, EventoNegocio } from './bus-eventos';
 import { EXCHANGE_DLX, EXCHANGE_EVENTOS, MAX_INTENTOS, cola, colaMuerta, colaReintento } from './topologia-eventos';
 
@@ -101,6 +102,15 @@ describe('BusEventos (RabbitMQ obligatorio)', () => {
     ]));
   });
 
+  it('si el evento nació de una petición HTTP, la cabecera x-traza-id lleva su X-Correlation-Id (visible en el panel del broker)', async () => {
+    const bus = new BusEventos(); await bus.onModuleInit();
+    await bus.publicar({ ...evento, traza_id: 'traza-http-1' });
+    expect(estado.pubs[0].opts.headers).toEqual({ 'x-traza-id': 'traza-http-1' });
+    estado.pubs.length = 0;
+    await bus.publicar(evento);
+    expect(estado.pubs[0].opts.headers).toBeUndefined();
+  });
+
   it('publica con confirmación, mensaje persistente y correlationId', async () => {
     const bus = new BusEventos(); await bus.onModuleInit();
     await bus.publicar(evento);
@@ -133,6 +143,16 @@ describe('BusEventos (RabbitMQ obligatorio)', () => {
       const bus = new BusEventos(); bus.suscribir(fn, 'auditoria'); await bus.onModuleInit();
       return estado.consumidores.get(cola('auditoria'))!;
     }
+
+    it('el consumidor corre con la traza del evento como correlación (y la de la reserva si no hubo petición)', async () => {
+      const vistos: (string | undefined)[] = [];
+      const fn = jest.fn(async () => { await Promise.resolve(); vistos.push(correlacionActual()); });
+      const entregar = await listo(fn);
+      entregar(mensaje({ ...evento, traza_id: 'traza-http-1' })); await esperar();
+      entregar(mensaje({ ...evento, traza_id: null })); await esperar();
+      expect(vistos).toEqual(['traza-http-1', 'corr-1']);
+      expect(correlacionActual()).toBeUndefined();
+    });
 
     it('ack si el consumidor termina bien', async () => {
       const fn = jest.fn().mockResolvedValue(undefined); const entregar = await listo(fn);

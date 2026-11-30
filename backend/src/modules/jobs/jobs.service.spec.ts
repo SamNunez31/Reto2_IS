@@ -43,6 +43,12 @@ describe('JobsService.publicar-outbox con tope de intentos', () => {
     expect(select.sql).toContain('fallido_en IS NULL');
   });
 
+  it('lee traza_id para que el evento viaje con el X-Correlation-Id de la petición que lo originó', async () => {
+    const { svc, consultas } = crear([]);
+    await svc.ejecutar('publicar-outbox');
+    expect(consultas.find((c) => c.sql.includes('FROM evento_outbox'))!.sql).toContain('traza_id');
+  });
+
   it('si todos se publican, los marca publicados', async () => {
     const { svc, consultas } = crear([ev(1), ev(2)]);
     const r = await svc.ejecutar('publicar-outbox');

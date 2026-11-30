@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import { join } from 'path';
+import { cabecerasCorrelacion } from '../../common/correlacion/contexto';
 import { logJson } from '../../common/logging/log-json';
 import { esBulkheadLleno, esCircuitoAbierto, esperaConJitter, resilienciaBooking } from '../../common/resiliencia/booking-resiliencia';
 import { hoyEcuador } from '../../common/http/respuestas';
@@ -46,8 +47,8 @@ export interface SlotAvailabilityResponse {
 }
 type Cb<T> = (err: grpc.ServiceError | null, res?: T) => void;
 interface InventoryClient extends grpc.Client {
-  PushStockUpdate: (req: StockUpdateMessage, options: grpc.CallOptions, cb: Cb<StockUpdateAck>) => void;
-  GetSlotAvailability: (req: SlotAvailabilityRequest, options: grpc.CallOptions, cb: Cb<SlotAvailabilityResponse>) => void;
+  PushStockUpdate: (req: StockUpdateMessage, metadata: grpc.Metadata, options: grpc.CallOptions, cb: Cb<StockUpdateAck>) => void;
+  GetSlotAvailability: (req: SlotAvailabilityRequest, metadata: grpc.Metadata, options: grpc.CallOptions, cb: Cb<SlotAvailabilityResponse>) => void;
 }
 type InventoryClientCtor = new (target: string, creds: grpc.ChannelCredentials) => InventoryClient;
 
@@ -62,6 +63,13 @@ const MOTIVO_POR_EVENTO: Record<string, string> = {
   ReservaExpirada: 'ORDER_EXPIRED',
   EstanciaCompletada: 'STAY_COMPLETED',
 };
+/** Correlación de la petición activa como metadata gRPC (vacía fuera de una petición). */
+function metadataCorrelacion(): grpc.Metadata {
+  const md = new grpc.Metadata();
+  for (const [k, v] of Object.entries(cabecerasCorrelacion())) md.set(k, v);
+  return md;
+}
+
 /** Estados gRPC en los que Booking rechazó la petición por sí misma (reintentar o abrir el breaker no sirve). */
 const ESTADOS_GRPC_DEFINITIVOS = new Set<number>([
   grpc.status.INVALID_ARGUMENT, grpc.status.NOT_FOUND, grpc.status.ALREADY_EXISTS, grpc.status.PERMISSION_DENIED,
@@ -268,7 +276,7 @@ export class StockGrpcService implements OnModuleInit {
     const llave = process.env.STOCK_REST_API_KEY || '';
     const r = await fetch(`${this.urlRest}/api/v3/inventory/stock`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(llave ? { 'x-api-key': llave } : {}) },
+      headers: { 'content-type': 'application/json', ...(llave ? { 'x-api-key': llave } : {}), ...cabecerasCorrelacion() },
       body: JSON.stringify({ item_id: m.item_id, available_units: m.available_units, date: m.date, reason: m.reason ?? 'MANUAL_ADJUSTMENT' }),
       signal: AbortSignal.timeout(PLAZO_MS + 2000),
     });
@@ -284,7 +292,7 @@ export class StockGrpcService implements OnModuleInit {
   push(m: StockUpdateMessage): Promise<StockUpdateAck> {
     if (this.modo === 'rest') return this.pushRest(m);
     return new Promise((resolve, reject) => {
-      this.obtenerCliente().PushStockUpdate(m, { deadline: Date.now() + PLAZO_MS }, (err, res) => {
+      this.obtenerCliente().PushStockUpdate(m, metadataCorrelacion(), { deadline: Date.now() + PLAZO_MS }, (err, res) => {
         if (err) reject(err);
         else resolve(res as StockUpdateAck);
       });
@@ -295,7 +303,7 @@ export class StockGrpcService implements OnModuleInit {
   consultar(m: StockUpdateMessage): Promise<SlotAvailabilityResponse> {
     return new Promise((resolve, reject) => {
       const req: SlotAvailabilityRequest = { service_id: m.service_id, item_id: m.item_id, date: m.date, time_slot: m.time_slot, slot_id: m.slot_id };
-      this.obtenerCliente().GetSlotAvailability(req, { deadline: Date.now() + PLAZO_MS }, (err, res) => {
+      this.obtenerCliente().GetSlotAvailability(req, metadataCorrelacion(), { deadline: Date.now() + PLAZO_MS }, (err, res) => {
         if (err) reject(err);
         else resolve(res as SlotAvailabilityResponse);
       });

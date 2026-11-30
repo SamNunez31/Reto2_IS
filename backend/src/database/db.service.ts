@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { DataSource, QueryRunner } from 'typeorm';
+import { correlacionActual } from '../common/correlacion/contexto';
 
 /** Ejecuta SQL parametrizado ($1, $2...) dentro de una conexión o transacción. */
 export type Consulta = <T>(sql: string, params?: unknown[]) => Promise<T[]>;
@@ -41,6 +42,7 @@ export class DbService implements OnApplicationBootstrap {
     await qr.connect();
     await qr.startTransaction();
     try {
+      await this.marcarTraza(qr);
       const resultado = await trabajo(<T>(sql: string, params: unknown[] = []) => this.ejecutar<T>(qr, sql, params));
       await qr.commitTransaction();
       return resultado;
@@ -58,11 +60,21 @@ export class DbService implements OnApplicationBootstrap {
     await qr.connect();
     await qr.startTransaction();
     try {
+      await this.marcarTraza(qr);
       return await trabajo(<T>(sql: string, params: unknown[] = []) => this.ejecutar<T>(qr, sql, params));
     } finally {
       await qr.rollbackTransaction();
       await qr.release();
     }
+  }
+
+  /**
+   * Deja el id de la petición en la transacción (`app.traza_id`, solo durante ella) para que el trigger del outbox lo guarde
+   * en cada evento que se escriba. Sin petición activa (jobs, scripts) no hace nada.
+   */
+  private async marcarTraza(qr: QueryRunner): Promise<void> {
+    const id = correlacionActual();
+    if (id) await qr.query(`SELECT set_config('app.traza_id', $1, true)`, [id]);
   }
 
   private async ejecutar<T>(qr: QueryRunner, sql: string, params: unknown[]): Promise<T[]> {

@@ -1,5 +1,6 @@
 import { crearResilienciaBooking, ResilienciaBooking } from '../../common/resiliencia/booking-resiliencia';
 import * as grpc from '@grpc/grpc-js';
+import { ejecutarConCorrelacion } from '../../common/correlacion/contexto';
 import { DbService } from '../../database/db.service';
 import { BusEventos, Consumidor, EventoNegocio } from '../jobs/bus-eventos';
 import { esErrorGrpcDefinitivo, StockGrpcService } from './stock-grpc.service';
@@ -172,5 +173,31 @@ describe('esErrorGrpcDefinitivo', () => {
   it('un error de red o sin código no es definitivo', () => {
     expect(esErrorGrpcDefinitivo(new TypeError('fetch failed'))).toBe(false);
     expect(esErrorGrpcDefinitivo(undefined)).toBe(false);
+  });
+});
+
+describe('Stock: la correlación viaja a Booking', () => {
+  const entorno = { ...process.env };
+  const TRAZA = '3f2b8c1e-9d4a-4b6f-8a2e-1c5d7e9f0a3b';
+  let envio: jest.SpyInstance;
+  beforeEach(() => {
+    process.env.STOCK_REST_URL = 'http://booking.invalid';
+    mockResiliencia = crearResilienciaBooking();
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    envio = jest.spyOn(global, 'fetch').mockImplementation(async () => respuesta(200));
+  });
+  afterEach(() => { process.env = { ...entorno }; jest.restoreAllMocks(); });
+  const cabeceras = () => (envio.mock.calls[0][1] as { headers: Record<string, string> }).headers;
+
+  it('el envío por REST lleva X-Correlation-Id y traceparent de la petición que originó el evento', async () => {
+    await ejecutarConCorrelacion(TRAZA, () => Promise.resolve(consumidor()(EVENTO)));
+    expect(cabeceras()['x-correlation-id']).toBe(TRAZA);
+    expect(cabeceras().traceparent).toMatch(/^00-3f2b8c1e9d4a4b6f8a2e1c5d7e9f0a3b-[0-9a-f]{16}-01$/);
+  });
+
+  it('sin correlación (carga inicial, job) no se inventan cabeceras', async () => {
+    await consumidor()(EVENTO);
+    expect(cabeceras()).not.toHaveProperty('x-correlation-id');
+    expect(cabeceras()).not.toHaveProperty('traceparent');
   });
 });

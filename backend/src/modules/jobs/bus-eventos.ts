@@ -1,5 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import * as amqp from 'amqplib';
+import { ejecutarConCorrelacion } from '../../common/correlacion/contexto';
 import { logJson } from '../../common/logging/log-json';
 import {
   CONSUMIDORES,
@@ -67,6 +68,8 @@ export interface EventoNegocio {
   agregado: string;
   agregado_id: string;
   correlacion_id: string;
+  /** X-Correlation-Id de la petición HTTP que originó el evento (null si lo generó un job). */
+  traza_id?: string | null;
   payload: Record<string, unknown>;
   created_at: Date;
 }
@@ -173,6 +176,7 @@ export class BusEventos implements OnModuleInit, OnModuleDestroy {
           type: evento.tipo,
           contentType: 'application/json',
           timestamp: Date.now(),
+          ...(evento.traza_id ? { headers: { 'x-traza-id': evento.traza_id } } : {}),
         },
         cb,
       );
@@ -300,12 +304,15 @@ export class BusEventos implements OnModuleInit, OnModuleDestroy {
       this.seguro(() => canal.nack(m, false, false));
       return;
     }
-    try {
-      await fn(evento);
-      this.seguro(() => canal.ack(m));
-    } catch (err) {
-      await this.fallo(nombre, m, canal, err as Error);
-    }
+    // Todo lo que haga el consumidor (logs, llamadas a Booking) hereda la correlación de la petición que originó el evento
+    await ejecutarConCorrelacion(evento.traza_id ?? evento.correlacion_id, async () => {
+      try {
+        await fn(evento);
+        this.seguro(() => canal.ack(m));
+      } catch (err) {
+        await this.fallo(nombre, m, canal, err as Error);
+      }
+    });
   }
 
   /** Reintenta con espera (cola .retry) hasta MAX_INTENTOS; después el mensaje va a la DLQ. */

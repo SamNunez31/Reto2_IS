@@ -132,7 +132,7 @@ export class JobsService {
    */
   private async publicarOutbox(q: Consulta): Promise<number> {
     const eventos = await q<EventoNegocio>(
-      `SELECT id, tipo, agregado, agregado_id, correlacion_id, payload, created_at
+      `SELECT id, tipo, agregado, agregado_id, correlacion_id, traza_id, payload, created_at
          FROM evento_outbox WHERE publicado_en IS NULL AND fallido_en IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED`,
     );
     if (!eventos.length) return 0;
