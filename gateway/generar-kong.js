@@ -106,6 +106,8 @@ w('  - name: rate-limiting        # límite por IP para el tráfico no identific
 w('    config: { minute: 240, policy: local, limit_by: ip }');
 w('  - name: correlation-id       # trazabilidad: el gateway inyecta X-Correlation-Id si el cliente no lo trae');
 w('    config: { header_name: X-Correlation-Id, generator: uuid, echo_downstream: true }');
+w('  - name: request-transformer  # D-01: secreto compartido; el servicio rechaza lo que no lo trae (lo que llegue directo, sin pasar por Kong)');
+w('    config: { remove: { headers: ["X-Gateway-Secret"] }, add: { headers: ["X-Gateway-Secret:__GATEWAY_SHARED_SECRET__"] } }');
 w('  - name: request-size-limiting');
 w('    config: { allowed_payload_size: 200, size_unit: kilobytes }');
 w('  - name: response-transformer');

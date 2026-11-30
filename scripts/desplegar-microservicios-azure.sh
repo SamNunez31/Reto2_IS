@@ -39,6 +39,8 @@ mv /tmp/env_base_plano.txt /tmp/env_base.txt
 # Si la app original no tenía METRICS_TOKEN, se genera uno para proteger /metrics de cada servicio.
 grep -q '^AMQP_URL=' /tmp/env_secretos.txt || { echo "Falta AMQP_URL (RabbitMQ es obligatorio) como valor en la app original $APP_ORIGINAL"; exit 1; }
 grep -q '^METRICS_TOKEN=' /tmp/env_secretos.txt || echo "METRICS_TOKEN=$(openssl rand -hex 24)" >> /tmp/env_secretos.txt
+# D-01: secreto compartido gateway -> servicios (Kong lo inyecta en X-Gateway-Secret; cada servicio rechaza lo que no lo trae). Hex: no lleva '|' ni '&'.
+grep -q '^GATEWAY_SHARED_SECRET=' /tmp/env_secretos.txt || echo "GATEWAY_SHARED_SECRET=$(openssl rand -hex 24)" >> /tmp/env_secretos.txt
 mapfile -t BASE < /tmp/env_base.txt
 mapfile -t SECRETOS < /tmp/env_secretos.txt
 # nombre de secreto de Azure: minúsculas y guiones (JWT_SECRET -> jwt-secret)
@@ -80,19 +82,22 @@ az containerapp create -n posada-worker-eventos -g "$RG" --environment "$ENV_ID"
 fqdn() { az containerapp show -n "$1" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv; }
 API_KEY=$(grep '^SERVICE_API_KEY=' /tmp/env_secretos.txt | cut -d= -f2-)
 [ -n "$API_KEY" ] || { echo "No encontré SERVICE_API_KEY en la app original"; exit 1; }
+GW_SECRETO=$(grep '^GATEWAY_SHARED_SECRET=' /tmp/env_secretos.txt | cut -d= -f2-)
+[ -n "$GW_SECRETO" ] || { echo "No se pudo determinar GATEWAY_SHARED_SECRET"; exit 1; }
 
 echo ">> posada-gateway (Kong)"
 az containerapp create -n posada-gateway -g "$RG" --environment "$ENV_ID" \
   --image "docker.io/$HUB/posada-gateway:$TAG_GATEWAY" \
   --ingress external --target-port 8000 --transport auto \
   --cpu 0.5 --memory 1Gi --min-replicas "$MIN_ACTIVAS" --max-replicas 2 \
-  --secrets "service-api-key=$API_KEY" \
+  --secrets "service-api-key=$API_KEY" "gateway-shared-secret=$GW_SECRETO" \
   --env-vars \
     "UPSTREAM_IDENTITY=https://$(fqdn posada-identity)" \
     "UPSTREAM_CATALOG=https://$(fqdn posada-catalog)" \
     "UPSTREAM_RESERVATIONS=https://$(fqdn posada-reservations)" \
     "UPSTREAM_INTEGRATION=https://$(fqdn posada-integration)" \
-    "SERVICE_API_KEY=secretref:service-api-key" -o none
+    "SERVICE_API_KEY=secretref:service-api-key" \
+    "GATEWAY_SHARED_SECRET=secretref:gateway-shared-secret" -o none
 
 GW="https://$(fqdn posada-gateway)"
 echo ">> Actualizando API_PUBLIC_URL de los servicios a $GW"

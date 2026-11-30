@@ -15,6 +15,7 @@ x-servicio: &servicio
     DB_SSL: 'false'
     JWT_SECRET: ${JWT_SECRET:-clave-local-solo-para-desarrollo-32-caracteres-min}
     SERVICE_API_KEY: ${SERVICE_API_KEY:-llave-local-de-prueba}
+    GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:-secreto-local-del-gateway-solo-pruebas-123}   # D-01: los servicios solo atienden lo que trae este secreto (Kong lo inyecta)
     CORS_ORIGINS: http://localhost:4200
     API_PUBLIC_URL: http://localhost:8080
     NODE_ID: NODE_ALO_PEC
@@ -87,6 +88,7 @@ services:
       UPSTREAM_RESERVATIONS: http://reservations:3000
       UPSTREAM_INTEGRATION: http://integration:3000
       SERVICE_API_KEY: ${SERVICE_API_KEY:-llave-local-de-prueba}
+      GATEWAY_SHARED_SECRET: ${GATEWAY_SHARED_SECRET:-secreto-local-del-gateway-solo-pruebas-123}
     ports:
       - '8080:8000'   # tráfico (único puerto público)
       - '8100:8100'   # estado y métricas de Kong (/status, /metrics)
