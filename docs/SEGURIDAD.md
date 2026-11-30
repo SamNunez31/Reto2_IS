@@ -71,3 +71,10 @@ Resultado: con esta configuración del entorno, `internal` no es alcanzable por 
 **Reversión inmediata** (nueva revisión, sin tocar el gateway): `az containerapp update -n posada-<servicio> -g rg-posada-reto2 --remove-env-vars GATEWAY_SHARED_SECRET`. **Rotación:** mismo orden que el despliegue (gateway primero y luego los servicios); durante el cambio puede haber 401 breves.
 
 **Límites:** el secreto protege contra llamadas que no pasan por Kong; no cifra el tráfico (ya va por HTTPS) ni sustituye la autenticación JWT de cada servicio. Quien obtenga el secreto puede saltarse a Kong, por eso va como secreto de Azure y se rota si se filtra.
+### Estado desplegado (2026-11-30)
+
+Se desplegó desde la rama `hotfix/secreto-gateway` (la 2.4.0 que ya estaba en producción más solo el secreto; la rama de trabajo incluye migraciones SQL sin aplicar y no se desplegó): imagen `posada-backend:2.4.1` en identity, catalog, reservations e integration, e imagen `posada-gateway:1.1.0`. El worker de eventos sigue en 2.4.0 (no recibe HTTP). Réplicas mínimas sin cambios.
+
+Evidencia (Cloud Shell): directo a cada uno de los cuatro servicios, `GET /api/v1/search` respondió 401 con "Este servicio solo atiende peticiones que llegan por el gateway."; por el gateway, `/gateway/health`, `/health` y `/api/v2/alojamientos/health` dieron 200 y `/api/v1/me/orders`, `/api/v1/webhooks` y `/api/v1/me` respondieron 401 "Falta el token de acceso" (el de la propia autenticación, no el del secreto); `POST /api/v1/search` por el gateway llegó a la validación del servicio (400 por falta de `X-Device-Fingerprint`). Falta la prueba de extremo a extremo con login desde la app o el frontend.
+
+Al desplegar la rama de trabajo completa, usar imágenes construidas desde ella con las mismas variables (`GATEWAY_SHARED_SECRET` ya está como secreto en el gateway y en los cuatro servicios).
