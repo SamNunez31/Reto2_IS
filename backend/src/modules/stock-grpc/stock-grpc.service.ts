@@ -3,6 +3,7 @@ import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import { join } from 'path';
 import { logJson } from '../../common/logging/log-json';
+import { esBulkheadLleno, esCircuitoAbierto, esperaConJitter, resilienciaBooking } from '../../common/resiliencia/booking-resiliencia';
 import { hoyEcuador } from '../../common/http/respuestas';
 import { DbService } from '../../database/db.service';
 import { BusEventos, busEnMemoria, EventoNegocio } from '../jobs/bus-eventos';
@@ -220,7 +221,9 @@ export class StockGrpcService implements OnModuleInit {
     let recuperable = true;
     for (let intento = 1; intento <= INTENTOS; intento++) {
       try {
-        const ack = await this.push(m);
+        const ack = await resilienciaBooking.ejecutar(() => this.push(m), {
+          esFallo: (r) => !r.success && (r.error_code ?? '').startsWith('HTTP_'),
+        });
         if (ack.success || ack.error_code === 'OK') {
           this.contadores.enviados++;
           return false;
@@ -239,8 +242,10 @@ export class StockGrpcService implements OnModuleInit {
         ultimo = `rechazado: ${ack.error_code} ${ack.message}`;
       } catch (e) {
         ultimo = e instanceof Error ? e.message : String(e);
+        // Con el breaker abierto o el bulkhead lleno no tiene sentido insistir ahora: queda pendiente y el bus reintenta después.
+        if (esCircuitoAbierto(e) || esBulkheadLleno(e)) break;
       }
-      if (intento < INTENTOS) await new Promise((r) => setTimeout(r, 500 * 2 ** (intento - 1)));
+      if (intento < INTENTOS) await new Promise((r) => setTimeout(r, esperaConJitter(intento, 500)));
     }
     this.contadores.fallidos++;
     logJson('error', 'stock_grpc_fallo', { item_id: m.item_id, date: m.date, error: ultimo });
