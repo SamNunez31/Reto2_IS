@@ -1,4 +1,52 @@
-import { motivoBusqueda } from './busqueda.component';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { CatalogoService } from '../../core/services/catalogo.service';
+import { BusquedaComponent, motivoBusqueda } from './busqueda.component';
+
+describe('Búsqueda: botón "Más filtros"', () => {
+  function montar() {
+    TestBed.configureTestingModule({
+      imports: [BusquedaComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: CatalogoService,
+          useValue: {
+            constantes: () => of({ accommodation_types: [], provinces: [], cities: [] }),
+            criterios: Object.assign(() => null, { set: () => undefined }),
+            buscar: () => of({ data: [], next_page: null }),
+            detalles: () => of([]),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(BusquedaComponent);
+    fixture.detectChanges();
+    const boton = (fixture.nativeElement as HTMLElement).querySelector('.btn-filtros') as HTMLButtonElement;
+    return { fixture, boton };
+  }
+
+  it('sin filtros no muestra la insignia ni cambia el nombre accesible', () => {
+    const { boton } = montar();
+    expect(boton.querySelector('.filtros-num')).toBeNull();
+    expect(boton.getAttribute('aria-label')).toBeNull();
+  });
+
+  it('con filtros muestra el número y lo anuncia en el nombre del botón', () => {
+    const { fixture, boton } = montar();
+    fixture.componentInstance.form.controls.estrellas.setValue(3);
+    fixture.detectChanges();
+    expect(boton.querySelector('.filtros-num')?.textContent?.trim()).toBe('1');
+    expect(boton.getAttribute('aria-label')).toBe('Más filtros, 1 filtro activo');
+  });
+
+  it('un precio borrado (texto vacío) no cuenta como filtro activo', () => {
+    const { fixture } = montar();
+    fixture.componentInstance.form.controls.precio.setValue('' as unknown as number);
+    expect(fixture.componentInstance.filtrosActivos()).toBe(0);
+  });
+});
 
 describe('Búsqueda: validación de criterios', () => {
   const hoy = '2026-10-06';

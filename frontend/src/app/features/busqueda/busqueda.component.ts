@@ -67,7 +67,7 @@ export function motivoBusqueda(
         <button class="buscador-resumen d-sm-none" type="button" aria-controls="viaje" [attr.aria-expanded]="viajeAbierto()" (click)="panelViaje.set(!panelViaje())">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
           <span class="resumen-texto"><span class="sr-only">Fechas y huéspedes: </span>{{ resumenViaje() }}</span>
-          <span class="flecha" aria-hidden="true">▾</span>
+          <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div class="buscador-viaje" id="viaje" [class.abierto]="viajeAbierto()">
           <label class="campo campo-fecha campo-entrada"><span class="campo-etiqueta">Entrada</span>
@@ -120,11 +120,13 @@ export function motivoBusqueda(
             }
           </div>
         </div>
-        <button class="btn-filtros" type="button" aria-controls="mas-filtros" [attr.aria-expanded]="masFiltros()" (click)="masFiltros.set(!masFiltros())">
+        <button class="btn-filtros" type="button" aria-controls="mas-filtros" [attr.aria-expanded]="masFiltros()" (click)="masFiltros.set(!masFiltros())"
+                [attr.aria-label]="filtrosActivos() ? 'Más filtros, ' + plural(filtrosActivos(), 'filtro activo', 'filtros activos') : null">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
-          Más filtros
-          @if (filtrosActivos()) { <span class="contador" [attr.aria-label]="filtrosActivos() + ' activos'">{{ filtrosActivos() }}</span> }
-          <span class="flecha" aria-hidden="true">▾</span>
+          <span>Más filtros</span>
+          <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <!-- Globo en la esquina: fuera del flujo, no cambia el ancho del botón -->
+          @if (filtrosActivos()) { <span class="filtros-num" aria-hidden="true">{{ filtrosActivos() }}</span> }
         </button>
         <button class="btn btn-primario btn-buscar" type="submit" [disabled]="cargando()">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -461,7 +463,7 @@ export class BusquedaComponent implements OnInit {
   /** Filtros de "Más filtros" con valor distinto al predeterminado. */
   readonly filtrosActivos = computed(() => {
     const v = this.valores();
-    return [v.tipo, v.estrellas, v.precio, v.orden !== 'relevancia' ? v.orden : null].filter((x) => x !== null && x !== undefined).length;
+    return [v.tipo, v.estrellas, v.precio, v.orden !== 'relevancia' ? v.orden : null].filter((x) => x !== null && x !== undefined && String(x) !== '').length;
   });
 
   ngOnInit(): void {

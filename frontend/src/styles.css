@@ -264,7 +264,7 @@ input[aria-invalid='true']:focus, select[aria-invalid='true']:focus { box-shadow
 .contador-btn:focus-visible { outline: 2px solid var(--c-primario); outline-offset: 2px; }
 .contador-btn:disabled { border-color: var(--c-borde-suave); color: var(--gris-400, #bdb2a6); cursor: not-allowed; }
 .panel-huespedes .btn { width: 100%; margin-top: .6rem; }
-.buscador .btn-buscar { align-self: center; min-height: 52px; padding: 0 1.6rem; border-radius: var(--radio); font-size: 1rem; margin-left: .3rem; }
+.buscador .btn-buscar { align-self: center; min-height: 52px; padding: 0 1.6rem; border-radius: var(--radio); font-size: 1rem; margin-left: .8rem; }
 /* Íconos en las etiquetas de la barra (máscara SVG: toman el color de la etiqueta) */
 .campo-etiqueta { display: inline-flex; align-items: center; gap: .4rem; }
 .campo-etiqueta::before { content: ''; width: 1rem; height: 1rem; flex: none; background-color: currentColor; opacity: .85;
@@ -276,7 +276,13 @@ input[aria-invalid='true']:focus, select[aria-invalid='true']:focus { box-shadow
 .campo select { -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 1.3rem;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23587a73' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right .1rem center / 1rem no-repeat; }
 .campo-destino .campo-doble { gap: .9rem; }
-.campo-destino .campo-doble select + select { border-left: 1px solid var(--c-borde-suave); padding-left: .9rem; }
+.campo-destino .campo-doble select + select { border-left: 1px solid var(--c-borde-suave); border-radius: 0; padding-left: .9rem; }
+/* Mismo cuerpo de letra en fechas, selectores y huéspedes (los <label> encogían las fechas) */
+.buscador .campo input, .buscador .campo select, .buscador .campo .campo-boton { font-size: 1rem; line-height: 1.3; }
+/* Mismo anillo de foco en toda la barra (selectores, fechas y huéspedes como los botones) */
+.buscador .campo select:focus-visible, .buscador .campo input:focus-visible, .buscador .campo .campo-boton:focus-visible { outline: 3px solid var(--c-acento); outline-offset: 2px; border-radius: var(--radio-s); }
+/* El panel de huéspedes usa solo el separador superior (la regla del detalle añadía otro debajo) */
+.panel-huespedes .contador-fila { border-bottom: 0; justify-content: flex-start; gap: .7rem; padding: .55rem 0; }
 .campo-fecha input[type="date"] { cursor: pointer; }
 .campo-fecha input[type="date"]::-webkit-calendar-picker-indicator { opacity: .45; cursor: pointer; transition: opacity var(--transicion); }
 .campo-fecha:hover input[type="date"]::-webkit-calendar-picker-indicator { opacity: .9; }
@@ -289,15 +295,18 @@ input[aria-invalid='true']:focus, select[aria-invalid='true']:focus { box-shadow
 .buscador-resumen:hover { background: var(--gris-200); }
 .buscador-resumen svg { flex: none; color: var(--c-primario); }
 .buscador-resumen .resumen-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.buscador-resumen .flecha { flex: none; color: var(--c-primario); transition: transform var(--transicion); }
-.buscador-resumen[aria-expanded='true'] .flecha { transform: rotate(180deg); }
 .buscador-pie { padding: .5rem .9rem .2rem; border-top: 1px solid var(--c-borde-suave); }
 .btn-filtros { align-self: center; margin-left: .4rem; min-height: 44px; padding: 0 .95rem; background: var(--c-superficie); border: 1px solid var(--c-borde); border-radius: var(--radio);
   font: inherit; font-weight: 700; color: var(--c-primario); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; transition: background var(--transicion), border-color var(--transicion); }
 .btn-filtros:hover { background: var(--gris-100); border-color: var(--c-borde-control); }
-.btn-filtros .contador { background: var(--c-acento); color: var(--blanco); border-radius: var(--radio-pildora); font-size: .72rem; padding: 0 .45rem; min-width: 1.3rem; text-align: center; }
-.btn-filtros .flecha { transition: transform var(--transicion); display: inline-block; }
-.btn-filtros[aria-expanded='true'] .flecha { transform: rotate(180deg); }
+.btn-filtros { position: relative; line-height: 1.2; white-space: nowrap; }
+.btn-filtros svg { flex: none; }
+.filtros-num { position: absolute; top: -.55rem; right: -.45rem; display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.35rem;
+  padding: 0 .3rem; border-radius: var(--radio-pildora); background: var(--c-acento); color: var(--blanco); box-shadow: 0 0 0 2px var(--c-superficie);
+  font-size: .75rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* Chevron de los botones desplegables de la barra */
+.buscador .chevron { flex: none; transition: transform var(--transicion); }
+.buscador [aria-expanded='true'] > .chevron { transform: rotate(180deg); }
 .aviso-form { color: var(--c-peligro); font-size: .85rem; font-weight: 600; margin: 0; }
 .msg-fecha { display: block; color: var(--c-peligro); font-size: .78rem; font-weight: 600; line-height: 1.25; margin-top: .2rem; text-transform: none; letter-spacing: 0; }
 .mas-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 1rem; padding: 1rem .9rem .2rem; }
@@ -820,6 +829,7 @@ input[aria-invalid='true']:focus, select[aria-invalid='true']:focus { box-shadow
   .buscador .btn-buscar { width: 48px; margin: 0; min-height: 48px; padding: 0; box-shadow: none; }
   .btn-buscar .buscar-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .buscador-fila > .btn-filtros { justify-self: start; min-height: 36px; padding: 0 .4rem; margin: 0; background: none; border-color: transparent; }
+  .btn-filtros .filtros-num { top: -.15rem; right: -1.1rem; } /* sin borde, el globo va pegado al chevron */
   .banner .credito { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1297,5 +1307,5 @@ input[aria-invalid='true']:focus, select[aria-invalid='true']:focus { box-shadow
 
 /* Sin movimiento: las flechas de los botones desplegables cambian de golpe */
 @media (prefers-reduced-motion: reduce) {
-  .buscador-resumen .flecha, .btn-filtros .flecha { transition: none; }
+  .buscador .chevron { transition: none; }
 }
