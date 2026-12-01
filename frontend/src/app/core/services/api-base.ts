@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { ProblemDetails } from '../models/api.models';
+import { Listado, ProblemDetails } from '../models/api.models';
 
 /** URL base del API (solo la conoce la capa de servicios). */
 export const API = environment.apiUrl;
@@ -12,6 +12,15 @@ export function cabecerasIdempotentes(): HttpHeaders {
 
 /** Booker fijo del prototipo (solo Ecuador). */
 export const BOOKER = { country: 'ec', platform: 'desktop' } as const;
+
+/**
+ * Un 200 sin `items` es un fallo del API, no un listado: se convierte en error para que la pantalla lo muestre.
+ * Si llegara a la plantilla, rompería el pintado de toda la app (incluido el diálogo de cerrar sesión).
+ */
+export function exigirListado<T>(l: Listado<T>): Listado<T> {
+  if (!Array.isArray(l?.items)) throw new Error('El API devolvió un listado sin items.');
+  return l;
+}
 
 export interface ErrorVista {
   status: number;

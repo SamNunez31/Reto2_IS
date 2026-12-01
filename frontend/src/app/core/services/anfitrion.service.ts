@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import { Listado, RespuestaApi } from '../models/api.models';
-import { API } from './api-base';
+import { API, exigirListado } from './api-base';
 
 export interface ResumenAlojamiento {
   codigo: number;
@@ -236,7 +236,7 @@ export class AnfitrionService {
     let params = new HttpParams().set('limit', limit).set('offset', offset);
     if (estado) params = params.set('estado', estado);
     if (estadoPago) params = params.set('estado_pago', estadoPago);
-    return datos(this.http.get<RespuestaApi<Listado<ReservaHost>>>(`${this.base}/orders`, { params }));
+    return datos(this.http.get<RespuestaApi<Listado<ReservaHost>>>(`${this.base}/orders`, { params })).pipe(map(exigirListado));
   }
   /** Marca como recibido el pago en efectivo de la reserva (idempotente). */
   /** Check-in en recepción: el huésped llegó. En reservas de Booking, el backend también le avisa. */
