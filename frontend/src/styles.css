@@ -68,6 +68,7 @@
   --radio: 14px;
   --radio-l: 20px;
   --radio-pildora: 999px;
+  --ico-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --radio-control: 10px;  /* botones y campos; la píldora queda para etiquetas y enlaces de navegación */
   /* Paja toquilla tejida (cesta): textura decorativa para paneles y estados vacíos */
   --textura-toquilla: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' fill='none' stroke='%23d8bf86' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M2 4h12M2 8h12M2 12h12M20 2v12M24 2v12M28 2v12M4 18v12M8 18v12M12 18v12M18 20h12M18 24h12M18 28h12'/%3E%3C/svg%3E");
@@ -502,7 +503,7 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 .plegable { border: 1px solid var(--c-borde-suave); border-radius: var(--radio); margin: .5rem 0 1.25rem; background: var(--c-superficie); }
 .plegable summary { cursor: pointer; padding: .9rem 1rem; display: flex; flex-direction: column; gap: .1rem; list-style: none; position: relative; padding-right: 2.5rem; }
 .plegable summary::-webkit-details-marker { display: none; }
-.plegable summary::after { content: '▾'; position: absolute; right: 1rem; top: 1rem; transition: transform var(--transicion); color: var(--c-suave); }
+.plegable summary::after { content: ''; position: absolute; right: 1rem; top: 1.1rem; width: 1rem; height: 1rem; background: var(--c-suave); -webkit-mask: var(--ico-chevron) center / contain no-repeat; mask: var(--ico-chevron) center / contain no-repeat; transition: transform var(--transicion); }
 .plegable[open] summary::after { transform: rotate(180deg); }
 .plegable-titulo { font-weight: 700; }
 .plegable-cuerpo { padding: 0 1rem .4rem; }
@@ -641,11 +642,12 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 .desde-precio span { color: var(--c-suave); }
 .fechas-reserva label { margin-bottom: .5rem; }
 .huespedes-plegable { border: 1px solid var(--c-borde); border-radius: var(--radio-s); padding: 0 .8rem; margin-bottom: .4rem; }
-.huespedes-plegable summary { cursor: pointer; padding: .65rem 0; display: flex; justify-content: space-between; gap: .6rem; list-style: none; }
+.huespedes-plegable summary { cursor: pointer; padding: .65rem 0; display: flex; align-items: center; gap: .6rem; list-style: none; }
+.huespedes-plegable summary .contador-etiqueta { flex: none; }
 .huespedes-plegable summary::-webkit-details-marker { display: none; }
-.huespedes-plegable summary::after { content: '▾'; color: var(--c-suave); }
+.huespedes-plegable summary::after { content: ''; flex: none; margin-left: auto; width: 1rem; height: 1rem; background: var(--c-suave); -webkit-mask: var(--ico-chevron) center / contain no-repeat; mask: var(--ico-chevron) center / contain no-repeat; transition: transform var(--transicion); }
 .huespedes-plegable[open] summary { border-bottom: 1px solid var(--c-borde-suave); }
-.huespedes-plegable[open] summary::after { content: '▴'; }
+.huespedes-plegable[open] summary::after { transform: rotate(180deg); }
 .resumen-estadia { margin: .2rem 0 .6rem; }
 .producto h3 { margin: 0 0 .1rem; }
 .producto.no-disponible h3 { color: var(--gris-700); }
@@ -771,7 +773,22 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 .dos-columnas { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1.25rem; align-items: start; }
 .reserva-lateral { position: sticky; top: 84px; }
 .producto { border-top: 1px solid var(--c-borde-suave); padding-top: .8rem; margin-top: .8rem; }
-.resena { border-bottom: 1px solid var(--c-borde-suave); padding: .6rem 0; }
+.resena { border-bottom: 1px solid var(--c-borde-suave); padding: .9rem 0; }
+.resena:last-of-type { border-bottom: 0; }
+/* Columna de lectura del alojamiento: secciones separadas por filetes, sin una tarjeta por cada una */
+.detalle-principal > .tarjeta { background: none; border: 0; border-top: 1px solid var(--c-borde); border-radius: 0; box-shadow: none; margin: 0; padding: 1.9rem 0; }
+.detalle-principal > .tarjeta:first-child { border-top: 0; padding-top: .5rem; }
+.detalle-principal > .tarjeta > h2 { font-size: 1.55rem; margin-bottom: .8rem; }
+.detalle-principal .texto { max-width: 68ch; }
+.detalle-principal .linea-tiempo { margin-bottom: 1rem; gap: .8rem; }
+/* Huéspedes: etiqueta arriba y valor debajo, para que no se parta en dos columnas */
+.tarjeta-reserva .huespedes-plegable summary { display: grid; grid-template-columns: 1fr auto; gap: 0 .6rem; }
+.tarjeta-reserva .huespedes-plegable summary .contador-etiqueta { grid-column: 1; font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.tarjeta-reserva .huespedes-plegable summary::after { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.titulo-resenas app-calificacion { font-family: var(--fuente); font-size: 1rem; }
+.detalle-esqueleto { display: grid; gap: .4rem; }
+.detalle-esqueleto .titulo { height: 2.4rem; width: min(24rem, 80%); }
+.detalle-esqueleto .bloque-foto { height: clamp(14rem, 40vw, 27rem); border-radius: var(--radio-l); margin-bottom: 1rem; }
 .respuesta { background: var(--c-fondo); border-left: 3px solid var(--c-primario); padding: .4rem .7rem; font-size: .9rem; }
 .pasos { display: flex; gap: .5rem; list-style: none; padding: 0; flex-wrap: wrap; }
 .pasos li { padding: .3rem .85rem; border-radius: var(--radio-pildora); background: var(--c-superficie); border: 1px solid var(--c-borde); color: var(--c-suave); }
@@ -944,10 +961,11 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 @media (min-width: 992px) {
   .galeria { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: .5rem; margin-bottom: 1.4rem; }
   .galeria .principal { height: 100%; min-height: 320px; max-height: 440px; aspect-ratio: auto; border-radius: var(--radio-l) 6px 6px var(--radio-l); }
-  .miniaturas { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; align-content: start; max-height: 440px; overflow-y: auto; padding: 0; scrollbar-width: thin; }
+  .miniaturas { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(130px, 1fr); gap: .5rem; height: 0; min-height: 100%; overflow-y: auto; padding: 0; scrollbar-width: thin; }
+  .miniaturas button:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .miniaturas button { width: 100%; border-width: 0; border-radius: 6px; overflow: hidden; position: relative; }
   .miniaturas button:nth-child(2) { border-top-right-radius: var(--radio-l); }
-  .miniaturas img { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 0; transition: transform .4s ease, opacity var(--transicion); }
+  .miniaturas img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; transition: transform .4s ease, opacity var(--transicion); }
   .miniaturas button:hover img { transform: scale(1.05); }
   .miniaturas button.activa::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--c-acento); border-radius: inherit; }
   .galeria-contador { top: auto; right: auto; left: 16px; bottom: 16px; }
@@ -999,11 +1017,11 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 .desglose-plegable summary strong { order: 2; }
 
 /* Panel de reserva estilo Airbnb/Booking: una habitación elegida, un botón, desglose en vivo */
-.tarjeta-reserva .fechas-reserva { margin: 0; border: 1px solid var(--c-borde-control); border-radius: 14px 14px 0 0; overflow: hidden; --bs-gutter-x: 0; }
+.tarjeta-reserva .fechas-reserva { margin: 0; border: 1px solid var(--c-borde-control); border-radius: var(--radio) var(--radio) 0 0; overflow: hidden; --bs-gutter-x: 0; }
 .tarjeta-reserva .fechas-reserva > label { padding: .5rem .8rem; font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .tarjeta-reserva .fechas-reserva > label + label { border-left: 1px solid var(--c-borde-control); }
 .tarjeta-reserva .fechas-reserva input { border: 0; padding: .1rem 0; background: transparent; font-size: .9rem; font-weight: 500; width: 100%; box-shadow: none; text-transform: none; letter-spacing: 0; }
-.tarjeta-reserva .huespedes-plegable { border: 1px solid var(--c-borde-control); border-top: 0; border-radius: 0 0 14px 14px; margin-bottom: .6rem; }
+.tarjeta-reserva .huespedes-plegable { border: 1px solid var(--c-borde-control); border-top: 0; border-radius: 0 0 var(--radio) var(--radio); margin-bottom: .6rem; }
 .tarjeta-reserva .resumen-estadia { display: none; }
 .selector-hab { display: grid; gap: .5rem; margin: .8rem 0; }
 .hab-opcion { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .7rem; padding: .7rem .8rem; text-align: left; background: #fff; border: 1.5px solid var(--gris-200, #e9e5de); border-radius: 14px; cursor: pointer; font: inherit; color: inherit; transition: border-color .15s, background .15s; }

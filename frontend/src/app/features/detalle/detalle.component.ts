@@ -34,7 +34,13 @@ interface Opcion {
   imports: [FormsModule, RouterLink, CurrencyPipe, AlertaErrorComponent, CargandoComponent, EstrellasComponent, VacioComponent, CalificacionComponent, ContadorComponent, MapaUbicacionComponent, IlustracionComponent],
   template: `
     <app-alerta-error [error]="error()" />
-    @if (!aloj() && !error()) { <app-cargando /> }
+    @if (!aloj() && !error()) {
+      <app-cargando />
+      <div class="detalle-esqueleto esqueleto" aria-hidden="true">
+        <div class="linea-esq titulo"></div><div class="linea-esq corta"></div><div class="bloque-foto linea-esq"></div>
+        <div class="linea-esq"></div><div class="linea-esq media"></div>
+      </div>
+    }
     @if (aloj(); as a) {
       <a [routerLink]="desdeAdmin ? '/admin' : '/'" [queryParams]="desdeAdmin ? { tab: 'alojamientos' } : null" class="volver"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Volver</span></a>
       <header class="cabecera-detalle">
@@ -68,7 +74,7 @@ interface Opcion {
       </section>
 
       <div class="dos-columnas">
-        <div>
+        <div class="detalle-principal">
           <section class="tarjeta">
             <h2>Descripción</h2>
             <p class="meta"><span class="il il-pin" aria-hidden="true"></span>{{ a.location.address }}, {{ a.city.name }}</p>
