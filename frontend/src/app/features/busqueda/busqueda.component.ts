@@ -12,6 +12,7 @@ import { aEstrellas, noches, plural, rangoCorto, textoHuespedes, textoPersonas, 
 import { AlertaErrorComponent, EstrellasComponent } from '../../shared/ui';
 import { FiltroDirective } from '../../shared/entrada';
 import { motivoPrecio } from '../../shared/validadores';
+import { IlustracionComponent } from '../../shared/ilustracion';
 
 /** Número entero obligatorio entre min y max (huéspedes y habitaciones; el mensaje lo da motivoBusqueda). */
 const entero = (min: number, max: number): ValidatorFn => (c) => {
@@ -38,7 +39,7 @@ export function motivoBusqueda(
 @Component({
   selector: 'app-busqueda',
   host: { '(window:resize)': 'medirCategorias()' },
-  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, AlertaErrorComponent, EstrellasComponent, FiltroDirective],
+  imports: [ReactiveFormsModule, RouterLink, CurrencyPipe, AlertaErrorComponent, EstrellasComponent, FiltroDirective, IlustracionComponent],
   template: `
     <section class="banner" aria-labelledby="titulo-banner">
       <div class="banner-texto">
@@ -198,7 +199,7 @@ export function motivoBusqueda(
       </div>
     } @else if (buscado() && !resultados().length) {
       <div class="sin-resultados" role="status">
-        <p class="icono" aria-hidden="true">🧭</p>
+        <app-ilustracion dibujo="brujula" />
         <h2>No encontramos alojamientos</h2>
         <p>Prueba con otras fechas, otro destino o quita algunos filtros: hay mucho Ecuador por descubrir.</p>
         <button class="btn btn-secundario" type="button" (click)="quitarFiltros()">Quitar filtros</button>

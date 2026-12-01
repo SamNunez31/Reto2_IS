@@ -291,7 +291,7 @@ const vCorreo: ValidatorFn = vEmail();
             <dt class="total">Total</dt><dd class="total">{{ (total() || s.producto.price.total) | currency: 'USD' }}</dd>
           </dl>
           @if (paso() !== 'confirmacion' && previewId && !vencido()) {
-            <p class="garantia"><span aria-hidden="true">🔒</span> Precio garantizado por <strong>{{ minutosRestantes() }}</strong></p>
+            <p class="garantia"><svg class="badge-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Precio garantizado por <strong>{{ minutosRestantes() }}</strong></p>
           }
           <section class="politica-resumen" aria-labelledby="titulo-politica">
             <h3 id="titulo-politica">Cancelación {{ politica(s.producto.cancellation_policy.name).toLowerCase() }}</h3>

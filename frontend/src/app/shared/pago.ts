@@ -9,7 +9,9 @@ import { Component, computed, input } from '@angular/core';
   template: `
     @if (texto()) {
       <span class="badge" [class.badge-pendiente]="pendiente()" [class.badge-confirmada]="!pendiente()">
-        <span aria-hidden="true">{{ pendiente() ? '⏳' : '✓' }} </span>{{ texto() }}
+        <svg class="badge-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          @if (pendiente()) { <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /> } @else { <path d="M5 12.5l4.5 4.5L19 7.5" /> }
+        </svg>{{ texto() }}
       </span>
     }
   `,

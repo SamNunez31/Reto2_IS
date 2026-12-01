@@ -19,6 +19,7 @@ import { fechaHora, textoEvento, textoPago, usd } from '../../shared/historial';
 import { instanteCheckin, lineaCancelacion } from '../../shared/cancelacion';
 import { ConfirmarService } from '../../shared/confirmar';
 import { AlertaErrorComponent, CargandoComponent, EstadoComponent } from '../../shared/ui';
+import { IlustracionComponent } from '../../shared/ilustracion';
 
 type Panel = 'detalle' | 'modificar' | 'resena' | null;
 type Pestana = 'proximas' | 'completadas' | 'canceladas';
@@ -32,7 +33,7 @@ const GRUPO: Record<string, Pestana> = {
 
 @Component({
   selector: 'app-mis-reservas',
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, AlertaErrorComponent, CargandoComponent, EstadoComponent, SelectorEstrellasComponent, PagoComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, AlertaErrorComponent, CargandoComponent, EstadoComponent, SelectorEstrellasComponent, PagoComponent, IlustracionComponent],
   template: `
     <div class="pagina-cabecera">
       <h1>Mis viajes</h1>
@@ -156,7 +157,7 @@ const GRUPO: Record<string, Pestana> = {
             </article>
           } @empty {
             <div class="sin-resultados">
-              <p class="icono" aria-hidden="true">{{ pestana() === 'proximas' ? '🧳' : pestana() === 'completadas' ? '🏔️' : '🌤️' }}</p>
+              <app-ilustracion [dibujo]="pestana() === 'proximas' ? 'maleta' : pestana() === 'completadas' ? 'montana' : 'sol'" />
               <h2>{{ vacio().titulo }}</h2>
               <p>{{ vacio().texto }}</p>
               @if (pestana() === 'proximas') { <a class="btn btn-primario" routerLink="/">Buscar alojamiento</a> }

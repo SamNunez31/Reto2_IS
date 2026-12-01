@@ -1,4 +1,5 @@
 import { Component, effect, ElementRef, inject, Injectable, signal, viewChild } from '@angular/core';
+import { IlustracionComponent } from './ilustracion';
 
 export type TonoConfirmacion = 'normal' | 'peligro';
 
@@ -55,6 +56,7 @@ export class ConfirmarService {
 /** Se monta una sola vez en AppComponent. <dialog> modal: foco atrapado, fondo inerte, Esc = Cancelar. */
 @Component({
   selector: 'app-confirmar',
+  imports: [IlustracionComponent],
   template: `
     <!-- Clic en el fondo = Cancelar; con teclado se cancela con Esc (evento cancel del <dialog>) -->
     <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -->
@@ -62,7 +64,7 @@ export class ConfirmarService {
             (cancel)="$event.preventDefault(); svc.responder(false)" (click)="clicFondo($event)">
       @if (svc.actual(); as c) {
         <div class="dialogo-cuerpo">
-          <p class="dialogo-icono" aria-hidden="true">{{ c.tono === 'peligro' ? '⚠️' : '❓' }}</p>
+          <app-ilustracion class="dialogo-icono" [class.peligro]="c.tono === 'peligro'" [dibujo]="c.tono === 'peligro' ? 'aviso' : 'pregunta'" />
           <h2 id="conf-titulo">{{ c.titulo }}</h2>
           <div id="conf-mensaje">
             <p>{{ c.mensaje }}</p>

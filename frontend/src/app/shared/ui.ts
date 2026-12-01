@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { ErrorVista } from '../core/services/api-base';
+import { Dibujo, IlustracionComponent } from './ilustracion';
 
 /** Mensaje de error (ProblemDetails.detail + invalidParams por campo). */
 @Component({
@@ -7,6 +8,7 @@ import { ErrorVista } from '../core/services/api-base';
   template: `
     @if (error(); as e) {
       <div class="alerta alerta-error" role="alert">
+        <svg class="alerta-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 22 20H2z"/><path d="M12 10v4.5M12 17.4v.1"/></svg>
         <strong>{{ e.mensaje }}</strong>
         @if (camposLista(e).length) {
           <ul>
@@ -28,7 +30,7 @@ export class AlertaErrorComponent {
 
 @Component({
   selector: 'app-cargando',
-  template: `<div class="cargando" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span>{{ texto() }}</div>`,
+  template: `<div class="cargando" role="status" aria-live="polite"><span class="tejiendo" aria-hidden="true"><i></i><i></i><i></i></span>{{ texto() }}</div>`,
 })
 export class CargandoComponent {
   readonly texto = input('Cargando…');
@@ -36,10 +38,12 @@ export class CargandoComponent {
 
 @Component({
   selector: 'app-vacio',
-  template: `<div class="vacio"><p>{{ texto() }}</p><ng-content /></div>`,
+  imports: [IlustracionComponent],
+  template: `<div class="vacio"><app-ilustracion [dibujo]="dibujo()" /><p>{{ texto() }}</p><ng-content /></div>`,
 })
 export class VacioComponent {
   readonly texto = input('No hay resultados');
+  readonly dibujo = input<Dibujo>('hamaca');
 }
 
 @Component({

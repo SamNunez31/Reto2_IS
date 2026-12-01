@@ -16,6 +16,7 @@ import { fechaLarga, noches, plural, textoHuespedes, tituloPolitica } from '../.
 import { AlertaErrorComponent, CargandoComponent, EstrellasComponent, VacioComponent } from '../../shared/ui';
 import { MapaUbicacionComponent } from '../../shared/mapa-ubicacion';
 import { lineasTramos } from '../anfitrion/politicas.service';
+import { IlustracionComponent } from '../../shared/ilustracion';
 
 /** Una opción reservable (tipo de habitación) con su precio o el motivo por el que no se puede reservar. */
 interface Opcion {
@@ -30,7 +31,7 @@ interface Opcion {
 
 @Component({
   selector: 'app-detalle',
-  imports: [FormsModule, RouterLink, CurrencyPipe, AlertaErrorComponent, CargandoComponent, EstrellasComponent, VacioComponent, CalificacionComponent, ContadorComponent, MapaUbicacionComponent],
+  imports: [FormsModule, RouterLink, CurrencyPipe, AlertaErrorComponent, CargandoComponent, EstrellasComponent, VacioComponent, CalificacionComponent, ContadorComponent, MapaUbicacionComponent, IlustracionComponent],
   template: `
     <app-alerta-error [error]="error()" />
     @if (!aloj() && !error()) { <app-cargando /> }
@@ -53,7 +54,7 @@ interface Opcion {
         @if (fotoMostrada(); as foto) {
           <img class="principal" [src]="foto" [alt]="'Foto de ' + a.name" width="1280" height="720" decoding="async" fetchpriority="high" />
         } @else {
-          <div class="principal sin-foto"><span class="icono" aria-hidden="true">📷</span>Sin foto</div>
+          <div class="principal sin-foto"><app-ilustracion dibujo="foto" />Sin foto</div>
         }
         @if (posicionFoto(); as pos) { <p class="galeria-contador" aria-hidden="true">{{ pos.i }} / {{ pos.total }}</p> }
         <div class="miniaturas">
