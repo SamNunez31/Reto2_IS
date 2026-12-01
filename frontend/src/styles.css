@@ -790,9 +790,9 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 .detalle-esqueleto .titulo { height: 2.4rem; width: min(24rem, 80%); }
 .detalle-esqueleto .bloque-foto { height: clamp(14rem, 40vw, 27rem); border-radius: var(--radio-l); margin-bottom: 1rem; }
 .respuesta { background: var(--c-fondo); border-left: 3px solid var(--c-primario); padding: .4rem .7rem; font-size: .9rem; }
-.pasos { display: flex; gap: .5rem; list-style: none; padding: 0; flex-wrap: wrap; }
-.pasos li { padding: .3rem .85rem; border-radius: var(--radio-pildora); background: var(--c-superficie); border: 1px solid var(--c-borde); color: var(--c-suave); }
-.pasos li.activo { background: var(--c-primario); color: var(--blanco); border-color: var(--c-primario); }
+.pasos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .35rem; list-style: none; padding: 0; margin: .25rem 0 1.5rem; max-width: 40rem; }
+.pasos li { padding-top: .55rem; border-top: 4px solid var(--c-borde); color: var(--c-suave); font-size: .92rem; font-weight: 600; line-height: 1.3; }
+.pasos li.activo { color: var(--c-acento); border-top-color: var(--c-acento); font-weight: 800; }
 .precio-grande { font-size: 1.5rem; color: var(--c-acento); }
 .localizador { font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: 1px; }
 
@@ -1372,3 +1372,21 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) {
   .buscador .chevron { transition: none; }
 }
+
+/* ---------- Reserva y pago ---------- */
+/* "Titular" y "Vence" sin datos usan la clase vacio, que no debe heredar la caja del estado vacío */
+.tarjeta-vista .tv-valor.vacio { padding: 0; border: 0; background: none; border-radius: 0; text-align: inherit; color: inherit; }
+/* El resumen es el comprobante: franja tejida arriba y total destacado */
+.checkout .resumen-pago { overflow: hidden; padding-top: 1.7rem; background: var(--c-superficie); }
+.checkout .resumen-pago::before { content: ''; position: absolute; inset: 0 0 auto; height: 12px; background: var(--acento-600) var(--textura-toquilla) 0 -2px / 24px 24px; }
+.resumen-pago .desglose { column-gap: 0; }
+.resumen-pago .desglose dd { padding-left: 1rem; font-variant-numeric: tabular-nums; }
+.resumen-pago .desglose .total { font-size: 1.2rem; color: var(--c-acento); margin-top: .3rem; padding-top: .55rem; }
+.politica-resumen summary { display: flex; align-items: center; gap: .35rem; cursor: pointer; list-style: none; font-weight: 700; color: var(--c-primario); }
+.politica-resumen summary::-webkit-details-marker { display: none; }
+.politica-resumen summary::after { content: ''; width: .9rem; height: .9rem; background: currentColor; -webkit-mask: var(--ico-chevron) center / contain no-repeat; mask: var(--ico-chevron) center / contain no-repeat; }
+.politica-resumen details[open] summary::after { transform: rotate(180deg); }
+/* Confirmación: el boleto es la pieza, sin otra tarjeta alrededor */
+.checkout > .tarjeta:has(.boleto) { background: none; border: 0; box-shadow: none; padding: 0; }
+.boleto-estado { letter-spacing: .04em; }
+.checkout legend { font-family: var(--fuente-titulos); font-weight: var(--peso-titulos); font-size: 1.15rem; }
