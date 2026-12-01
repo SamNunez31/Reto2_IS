@@ -52,6 +52,12 @@ const GRUPO: Record<string, Pestana> = {
     <div id="lista-viajes" role="tabpanel" [attr.aria-labelledby]="'tab-' + pestana()">
       @if (cargando()) {
         <app-cargando texto="Cargando tus viajes…" />
+        <div class="lista-viajes esqueleto" aria-hidden="true">
+          @for (i of [1, 2]; track i) {
+            <div class="viaje"><div class="viaje-foto linea-esq"></div>
+              <div class="viaje-cuerpo"><div class="linea-esq media"></div><div class="linea-esq corta"></div><div class="linea-esq"></div><div class="linea-esq corta"></div></div></div>
+          }
+        </div>
       } @else {
         <div class="lista-viajes">
           @for (o of visibles(); track o.order_id) {
@@ -86,7 +92,7 @@ const GRUPO: Record<string, Pestana> = {
                     <svg class="icono-pdf" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M6 2.5h8l5 5V21.5H6z M14 2.5v5h5"/><text x="12.5" y="18.2" font-size="6.2" font-weight="800" text-anchor="middle" fill="currentColor">PDF</text></svg>
                     {{ generando() === o.order_id ? 'Generando…' : 'Factura' }}</button>
                   @if (o.estado_interno === 'COMPLETADA' && !o.tiene_resena) {
-                    <button class="btn btn-chico btn-secundario" type="button" (click)="abrir(o, 'resena')" [attr.aria-expanded]="abierto(o, 'resena')">★ Calificar</button>
+                    <button class="btn btn-chico btn-secundario" type="button" (click)="abrir(o, 'resena')" [attr.aria-expanded]="abierto(o, 'resena')"><svg class="badge-icono" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.7 6.1.8-4.5 4.2 1.2 6.1-5.5-3.1-5.5 3.1 1.2-6.1-4.5-4.2 6.1-.8z"/></svg>Calificar</button>
                   }
                   @if (o._links['cancel']) {
                     <button class="btn btn-chico btn-peligro-borde" type="button" (click)="pedirCancelacion(o)" [disabled]="cancelando() === o.order_id">

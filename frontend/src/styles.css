@@ -1390,3 +1390,19 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 .checkout > .tarjeta:has(.boleto) { background: none; border: 0; box-shadow: none; padding: 0; }
 .boleto-estado { letter-spacing: .04em; }
 .checkout legend { font-family: var(--fuente-titulos); font-weight: var(--peso-titulos); font-size: 1.15rem; }
+
+/* ---------- Mis viajes: cada reserva se lee como un boleto ---------- */
+.viaje { border: 1px solid var(--c-borde-suave); border-radius: var(--radio-l); }
+.viaje-titulo { flex-wrap: wrap; }
+.viaje-titulo h2 { font-size: 1.45rem; line-height: 1.2; }
+.viaje-total { margin-top: .4rem; }
+.viaje-total strong { font-family: var(--fuente-titulos); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+/* Línea de corte entre los datos y las acciones, como el talón del boleto de confirmación */
+.viaje-cuerpo > .acciones { margin-top: .9rem; padding-top: .9rem; border-top: 2px dashed var(--c-borde); }
+.viaje .panel { margin-top: 1rem; padding: 1rem 1.1rem; background: var(--gris-100); border-radius: var(--radio); }
+.viaje .panel h3 { font-family: var(--fuente-titulos); font-size: 1.1rem; }
+app-mis-reservas .pestanas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 1rem 0 1.25rem; }
+app-mis-reservas .pestanas button { flex: none; white-space: nowrap; }
+.lista-viajes.esqueleto .viaje-foto { min-height: 180px; margin: 0; border-radius: 0; height: auto; }
+.lista-viajes.esqueleto .viaje-cuerpo { display: grid; align-content: center; gap: .5rem; }
+@media (max-width: 575.98px) { app-mis-reservas .pestanas { gap: 0; } app-mis-reservas .pestanas button { padding: .6rem .35rem; font-size: .88rem; flex: 1 0 auto; } }
