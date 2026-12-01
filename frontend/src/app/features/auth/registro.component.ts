@@ -19,10 +19,10 @@ export const mensajeCorreoDuplicado = (detalle?: string): string => (detalle?.tr
   selector: 'app-registro',
   imports: [ReactiveFormsModule, RouterLink, AlertaErrorComponent, CampoMensajeComponent, RequisitosClaveComponent, OjoClaveComponent, FiltroDirective],
   template: `
-    <section class="tarjeta registro-split">
-      <aside class="registro-panel" aria-label="Qué puedes hacer con tu cuenta">
-        <p class="registro-marca">Posada<span>EC</span></p>
-        <p class="registro-lema">Tu próxima estadía en Ecuador, a un clic.</p>
+    <section class="registro-split">
+      <aside class="registro-panel acceso-arte" aria-label="Qué puedes hacer con tu cuenta">
+        <p class="acceso-marca" translate="no">Posada<span>EC</span></p>
+        <p class="registro-lema acceso-lema">Tu próxima estadía en Ecuador, a un clic.</p>
         <ul class="registro-beneficios">
           <li>
             <span class="rb-icono" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></span>

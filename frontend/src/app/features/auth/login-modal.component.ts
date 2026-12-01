@@ -27,9 +27,13 @@ const esRutaLogin = (url: string): boolean => /^\/login(?:[?#]|$)/.test(url);
     <dialog #dialogo class="dialogo dialogo-login" aria-labelledby="login-titulo" aria-describedby="login-subtitulo"
             (cancel)="$event.preventDefault(); cancelar()" (click)="clicFondo($event)">
       @if (svc.abierto()) {
+        <div class="acceso">
+        <div class="acceso-arte">
+          <p class="acceso-marca" translate="no" aria-hidden="true">Posada<span>EC</span></p>
+          <p class="acceso-lema">Bienvenido a tu próxima escapada</p>
+        </div>
         <div class="dialogo-cuerpo">
           <button type="button" class="dialogo-cerrar" (click)="cancelar()" aria-label="Cerrar" title="Cerrar"><span aria-hidden="true">×</span></button>
-          <p class="login-antetitulo">Bienvenido a tu próxima escapada</p>
           <h2 id="login-titulo">Qué bueno verte.</h2>
           <p id="login-subtitulo" class="login-subtitulo">Inicia sesión para reservar y gestionar tus viajes.</p>
           <app-alerta-error [error]="error()" />
@@ -53,6 +57,7 @@ const esRutaLogin = (url: string): boolean => /^\/login(?:[?#]|$)/.test(url);
               <button class="btn" type="button" (click)="irARegistro()">Registrarme</button>
             </div>
           </form>
+        </div>
         </div>
       }
     </dialog>

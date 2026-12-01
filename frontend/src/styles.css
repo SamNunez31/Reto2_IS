@@ -658,15 +658,14 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 .btn-enlace.discreto:hover { color: var(--c-peligro); }
 .dialogo form label { color: var(--c-texto); }
 /* Ventana de inicio de sesión: mismo diálogo, fondo oscurecido y desenfocado */
-.dialogo-login { width: min(440px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; }
+.dialogo-login { width: min(820px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain; }
 .dialogo-login::backdrop { background: rgb(36 26 20 / 55%); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
-.dialogo-login .dialogo-cuerpo { position: relative; padding: 1.6rem 1.5rem 1.4rem; }
+.dialogo-login .dialogo-cuerpo { position: relative; padding: 3rem 2.25rem 2rem; align-self: center; }
 .dialogo-cerrar { position: absolute; top: .6rem; right: .6rem; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%;
   background: transparent; color: var(--gris-700); font-size: 1.6rem; line-height: 1; cursor: pointer; }
 .dialogo-cerrar:hover { background: var(--gris-100); color: var(--c-texto); }
-.login-antetitulo { text-transform: uppercase; letter-spacing: .14em; font-size: .72rem; font-weight: 800; color: var(--c-acento) !important; margin: 0 2.5rem .35rem 0 !important; }
-.dialogo-login h2 { font-size: clamp(1.6rem, 6vw, 2rem); margin: 0 0 .25rem; }
-.login-subtitulo { margin: 0 0 1rem !important; }
+.dialogo-login h2 { font-size: clamp(1.9rem, 6vw, 2.5rem); line-height: 1.1; margin: 0 0 .5rem; }
+.login-subtitulo { margin: 0 0 1.25rem !important; }
 .login-acciones { display: grid; gap: .55rem; margin-top: .4rem; }
 .login-acciones .btn { width: 100%; }
 .nav-boton { background: none; border: 0; padding: .25rem 0; font: inherit; font-weight: 600; font-size: .95rem; color: var(--gris-700); cursor: pointer; border-bottom: 2px solid transparent; }
@@ -1173,28 +1172,47 @@ app-vacio .vacio > :last-child { margin-bottom: 0; }
 .medidor-texto[data-nivel='ok'] strong { color: var(--c-ok-texto); }
 
 /* Registro: panel de beneficios + formulario */
-.registro-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); max-width: 56rem; margin: 1rem auto; padding: 0; overflow: hidden; }
-.registro-panel { position: relative; padding: 2rem 1.6rem; color: #fff; overflow: hidden; display: flex; flex-direction: column; gap: 1.4rem;
-  background: linear-gradient(160deg, var(--marca-900), var(--marca-700)); }
-.registro-panel::after { content: ''; position: absolute; width: 16rem; height: 16rem; left: -6rem; bottom: -8rem; border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--c-acento) 60%, transparent), transparent 68%); opacity: .45; pointer-events: none; }
-.registro-panel > * { position: relative; z-index: 1; }
-.registro-marca { margin: 0; font-family: var(--fuente-titulos); font-size: 1.5rem; }
-.registro-marca span { color: #f0a070; }
-.registro-lema { margin: -.8rem 0 0; color: #cfe3e0; font-size: .95rem; line-height: 1.45; }
-.registro-beneficios { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: 1.1rem; }
-.registro-beneficios li { display: flex; gap: .8rem; align-items: flex-start; }
-.rb-icono { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.16); }
-.registro-beneficios strong { display: block; font-size: .98rem; }
-.registro-beneficios span:not(.rb-icono) { display: block; margin-top: .1rem; font-size: .85rem; line-height: 1.4; color: #cfe3e0; }
-.registro-form { padding: 1.8rem 1.8rem 1.4rem; }
-.registro-form h1 { margin-top: 0; }
+/* ---------- Acceso: nogal y paja toquilla (login y registro) ---------- */
+/* La roseta es la copa de un sombrero de paja vista desde arriba: anillos tejidos y radios */
+.acceso-arte { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; color: var(--cal);
+  background: var(--acento-600) var(--textura-toquilla) 0 0 / 22px 22px; }
+.acceso-arte::before { content: ''; position: absolute; inset: 0; z-index: -2; background: linear-gradient(165deg, rgb(75 47 33 / 90%) 20%, rgb(51 32 26 / 96%) 100%); }
+.acceso-arte::after { content: ''; position: absolute; z-index: -1; width: 26rem; aspect-ratio: 1; right: -12rem; bottom: -13rem; border-radius: 50%; opacity: .34;
+  background: repeating-radial-gradient(circle, transparent 0 11px, var(--acento-700) 11px 17px), repeating-conic-gradient(var(--toquilla) 0 4deg, rgb(216 191 134 / 45%) 4deg 8deg);
+  -webkit-mask: radial-gradient(circle, #000 69%, transparent 70%); mask: radial-gradient(circle, #000 69%, transparent 70%); }
+.acceso-marca { margin: 0; font-family: var(--fuente-titulos); font-size: 1.5rem; line-height: 1; }
+.acceso-marca span { color: var(--toquilla); }
+.dialogo p.acceso-marca, .dialogo p.acceso-lema { color: var(--cal); margin: 0; }
+.dialogo p.acceso-marca span { color: var(--toquilla); }
+.acceso-lema { margin: 0; font-family: var(--fuente-titulos); font-weight: 500; font-style: italic; font-size: clamp(1.5rem, 3vw, 2.35rem); line-height: 1.18; text-wrap: balance; }
+.acceso { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); min-height: 30rem; }
+.acceso .acceso-arte { justify-content: space-between; gap: 2rem; padding: 2rem 1.75rem 3rem; }
+.acceso .acceso-arte::after { top: -13rem; bottom: auto; }
+.dialogo p.msg-error { color: var(--c-error-texto); margin: 0; }
+
+.registro-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(1.5rem, 5vw, 4.5rem); align-items: start; }
+.registro-panel { align-self: stretch; padding: 2.5rem 2rem 9rem; gap: 1.5rem; border-radius: var(--radio-l); box-shadow: var(--sombra); }
+.registro-lema { margin-top: 1.5rem; }
+.registro-beneficios { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; }
+.registro-beneficios li { display: flex; gap: .9rem; align-items: flex-start; padding: 1rem 0; border-top: 1px solid rgb(216 191 134 / 35%); }
+.rb-icono { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; color: var(--toquilla); }
+.registro-beneficios strong { display: block; font-size: 1rem; }
+.registro-beneficios span:not(.rb-icono) { display: block; margin-top: .1rem; font-size: .9rem; line-height: 1.45; color: var(--acento-100); }
+.registro-form { max-width: 34rem; width: 100%; padding: 1rem 0; }
+.registro-form h1 { margin-top: 0; font-size: clamp(2rem, 4.5vw, 3rem); }
+.registro-form .btn-primario { width: 100%; min-height: 50px; font-size: 1.05rem; }
 @media (max-width: 767.98px) {
-  .registro-split { grid-template-columns: 1fr; max-width: 520px; }
-  .registro-panel { padding: 1.1rem 1.4rem; gap: .5rem; }
-  .registro-lema { margin: 0; }
+  .acceso { grid-template-columns: 1fr; min-height: 0; }
+  .acceso .acceso-arte { gap: .6rem; padding: 1.25rem 1.25rem 1.4rem; }
+  .acceso .acceso-lema { font-size: 1.35rem; max-width: 18ch; }
+  .acceso-arte::after { width: 15rem; right: -8rem; bottom: -8rem; opacity: .26; }
+  .dialogo-login .dialogo-cuerpo { padding: 2.75rem 1.25rem 1.4rem; }
+  .dialogo-login .dialogo-cuerpo .dialogo-cerrar { top: .3rem; right: .3rem; }
+  .registro-split { grid-template-columns: 1fr; gap: 1rem; }
+  .registro-panel { padding: 1.25rem 1.25rem 1.5rem; gap: .5rem; }
+  .registro-lema { margin-top: .25rem; font-size: 1.4rem; max-width: 18ch; }
   .registro-beneficios { display: none; }
-  .registro-form { padding: 1.4rem; }
+  .registro-form { padding: .25rem 0; }
 }
 
 /* =====================================================================
