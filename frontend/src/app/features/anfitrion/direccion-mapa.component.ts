@@ -1,3 +1,4 @@
+import { IconoComponent } from '../../shared/icono';
 import { AfterViewInit, Component, ElementRef, effect, inject, input, OnDestroy, signal, viewChild } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import * as L from 'leaflet';
@@ -13,7 +14,7 @@ const ESPERA_ESCRITURA_MS = 800;
  */
 @Component({
   selector: 'app-direccion-mapa',
-  imports: [ReactiveFormsModule, CampoMensajeComponent],
+  imports: [IconoComponent, ReactiveFormsModule, CampoMensajeComponent],
   template: `
     <div class="grupo">
       <label for="dir-input">Dirección</label>
@@ -28,7 +29,7 @@ const ESPERA_ESCRITURA_MS = 800;
           <ul id="dir-lista" class="sugerencias" role="listbox" aria-label="Sugerencias de dirección">
             @for (s of sugerencias(); track $index; let i = $index) {
               <li [id]="'dir-op-' + i" role="option" [attr.aria-selected]="i === activa()" [class.activa]="i === activa()"
-                  (mousedown)="$event.preventDefault(); elegir(s)">📍 {{ s.etiqueta }}</li>
+                  (mousedown)="$event.preventDefault(); elegir(s)"><app-icono nombre="ciudad" /> {{ s.etiqueta }}</li>
             }
           </ul>
         }

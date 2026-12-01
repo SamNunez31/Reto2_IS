@@ -1,3 +1,4 @@
+import { IconoComponent } from '../../shared/icono';
 import { Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, input, OnInit, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -39,7 +40,7 @@ const NOMBRE_SECCION: Record<SeccionForm, string> = { basica: 'Información bás
 /** Editar un alojamiento existente: una página con secciones y un único botón «Guardar cambios». */
 @Component({
   selector: 'app-edicion-alojamiento',
-  imports: [
+  imports: [IconoComponent, 
     ReactiveFormsModule, RouterLink, AlertaErrorComponent, CargandoComponent, EstadoComponent, CampoBloqueadoComponent,
     SecTipoComponent, SecTextoComponent, SecAmenidadesComponent, SecUbicacionComponent, SecHorariosComponent, SecReservasComponent, SecFotosComponent,
     UnidadesPanelComponent, CalendarioPanelComponent,
@@ -62,7 +63,7 @@ const NOMBRE_SECCION: Record<SeccionForm, string> = { basica: 'Información bás
             @for (s of secciones; track s.id) {
               <li>
                 <a [href]="'#sec-' + s.id" (click)="irA($event, s.id)" [attr.aria-current]="activa() === s.id ? 'true' : null">
-                  <span aria-hidden="true">{{ s.icono }}</span> {{ s.titulo }}
+                  <app-icono [nombre]="s.icono" /> {{ s.titulo }}
                   @if (s.id !== 'habitaciones' && s.id !== 'calendario' && pendiente(s.id)) { <span class="punto" title="Cambios sin guardar"><span class="sr-only">(cambios sin guardar)</span></span> }
                 </a>
               </li>
@@ -149,12 +150,12 @@ export class EdicionAlojamientoComponent implements OnInit, ConCambiosSinGuardar
   private readonly calendario = viewChild<CalendarioPanelComponent>('calendario');
 
   readonly secciones: { id: IdSeccion; titulo: string; icono: string }[] = [
-    { id: 'basica', titulo: 'Información básica', icono: '📝' },
-    { id: 'ubicacion', titulo: 'Ubicación', icono: '📍' },
-    { id: 'reglas', titulo: 'Reglas y reservas', icono: '📋' },
-    { id: 'habitaciones', titulo: 'Habitaciones y precios', icono: '🛏️' },
-    { id: 'calendario', titulo: 'Precios por fecha (opcional)', icono: '📅' },
-    { id: 'fotos', titulo: 'Fotos', icono: '📷' },
+    { id: 'basica', titulo: 'Información básica', icono: 'documento' },
+    { id: 'ubicacion', titulo: 'Ubicación', icono: 'ciudad' },
+    { id: 'reglas', titulo: 'Reglas y reservas', icono: 'catalogos' },
+    { id: 'habitaciones', titulo: 'Habitaciones y precios', icono: 'cama' },
+    { id: 'calendario', titulo: 'Precios por fecha (opcional)', icono: 'calendario' },
+    { id: 'fotos', titulo: 'Fotos', icono: 'foto' },
   ];
   readonly codigo = signal(0);
   readonly estado = signal('');

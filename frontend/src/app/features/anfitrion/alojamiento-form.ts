@@ -44,19 +44,16 @@ const vImagenes: ValidatorFn = (c) => {
 };
 
 // ---------- Iconos y textos ----------
-/** Los 5 tipos del catálogo (database/01_esquema.sql). */
-export const ICONO_TIPO: Record<string, string> = {
-  Hotel: '🏨', Hostal: '🛏️', 'Cabaña': '🛖', Casa: '🏠', Departamento: '🏢',
-};
+/** Nombre del icono (shared/iconos.ts) de cada comodidad y política. */
 export const ICONO_AMENIDAD: Record<string, string> = {
-  'Wi-Fi': '📶', 'Agua caliente': '🚿', 'Cocina equipada': '🍳', 'Aire acondicionado': '❄️', 'Calefacción': '🔥', TV: '📺',
-  'Parqueadero gratuito': '🅿️', Gimnasio: '🏋️', Jacuzzi: '🛁', Piscina: '🏊', 'Desayuno incluido': '🥐', 'Lavandería': '🧺',
-  'Recepción 24 horas': '🛎️', Restaurante: '🍽️', 'Transporte desde/hacia el aeropuerto': '🚐', 'Accesible para silla de ruedas': '♿',
+  'Wi-Fi': 'wifi', 'Agua caliente': 'ducha', 'Cocina equipada': 'cocina', 'Aire acondicionado': 'aire', 'Calefacción': 'calor', TV: 'tv',
+  'Parqueadero gratuito': 'parqueo', Gimnasio: 'gimnasio', Jacuzzi: 'agua', Piscina: 'agua', 'Desayuno incluido': 'desayuno', 'Lavandería': 'lavanderia',
+  'Recepción 24 horas': 'timbre', Restaurante: 'cocina', 'Transporte desde/hacia el aeropuerto': 'traslado', 'Accesible para silla de ruedas': 'accesible',
 };
 export const NOMBRE_POLITICA: Record<string, { titulo: string; icono: string }> = {
-  FLEXIBLE: { titulo: 'Flexible', icono: '🌤️' },
-  MODERADA: { titulo: 'Moderada', icono: '⛅' },
-  NO_REEMBOLSABLE: { titulo: 'No reembolsable', icono: '🔒' },
+  FLEXIBLE: { titulo: 'Flexible', icono: 'sol' },
+  MODERADA: { titulo: 'Moderada', icono: 'nube' },
+  NO_REEMBOLSABLE: { titulo: 'No reembolsable', icono: 'candado' },
 };
 /** Tipos que normalmente se alquilan completos (para sugerir "Todo el alojamiento"). */
 export const TIPOS_COMPLETOS = ['Casa', 'Departamento', 'Cabaña'];

@@ -1,3 +1,4 @@
+import { IconoComponent } from '../../shared/icono';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, effect, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -30,7 +31,7 @@ const MAX_PRECIO = 9999.99;
  */
 @Component({
   selector: 'app-salida-dialogo',
-  imports: [FormsModule, CurrencyPipe, DatePipe, FiltroDirective],
+  imports: [IconoComponent, FormsModule, CurrencyPipe, DatePipe, FiltroDirective],
   template: `
     <!-- Clic en el fondo = cerrar (salvo que ya haya datos escritos); con teclado, Esc (evento cancel del <dialog>) -->
     <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
@@ -48,7 +49,7 @@ const MAX_PRECIO = 9999.99;
             <div><dt>Total de la reserva</dt><dd>{{ r.total | currency: 'USD' }}</dd></div>
           </dl>
           @if (tardia(r)) {
-            <p class="sd-aviso" role="status">⚠ Ya pasó la hora de salida. Si corresponde un cargo por salida tardía, agrégalo como consumo extra.</p>
+            <p class="sd-aviso" role="status"><app-icono nombre="aviso" /> Ya pasó la hora de salida. Si corresponde un cargo por salida tardía, agrégalo como consumo extra.</p>
           }
 
           <fieldset class="sd-extras">

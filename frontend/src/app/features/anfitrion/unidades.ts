@@ -1,3 +1,4 @@
+import { IconoComponent } from '../../shared/icono';
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -69,12 +70,12 @@ export class CamposUnidadComponent {
 /** Paso del asistente: lo que se reserva (una unidad "todo el alojamiento" o varias habitaciones). */
 @Component({
   selector: 'app-unidades-nuevas',
-  imports: [CamposUnidadComponent],
+  imports: [IconoComponent, CamposUnidadComponent],
   template: `
     <p class="ayuda">Aquí defines lo que el huésped reserva y a qué precio por noche. Si alguna fecha necesita otro precio (feriados, temporada alta), podrás ajustarla después en "Precios y disponibilidad por fecha".</p>
     @if (modalidad() === 'COMPLETO') {
       <section class="unidad-tarjeta">
-        <h3>🏠 Todo el alojamiento</h3>
+        <h3><app-icono nombre="casa" /> Todo el alojamiento</h3>
         <p class="ayuda">El huésped reserva el lugar completo. Solo indica el precio y la capacidad.</p>
         <app-campos-unidad [grupo]="lista().controls[0]" [completo]="true" p="uc-" />
       </section>
@@ -82,7 +83,7 @@ export class CamposUnidadComponent {
       @for (g of lista().controls; track $index; let i = $index) {
         <section class="unidad-tarjeta">
           <header class="unidad-cabecera d-flex justify-content-between align-items-center flex-wrap">
-            <h3>🛏️ Tipo de habitación {{ i + 1 }}</h3>
+            <h3><app-icono nombre="cama" /> Tipo de habitación {{ i + 1 }}</h3>
             @if (lista().length > 1) { <button type="button" class="btn btn-chico" (click)="quitar(i)">Quitar</button> }
           </header>
           <app-campos-unidad [grupo]="g" [p]="'u' + i + '-'" />
@@ -117,12 +118,12 @@ export class UnidadesNuevasComponent {
 /** Edición: "Habitaciones y precios" contra la API (crear, editar, activar/desactivar). */
 @Component({
   selector: 'app-unidades-panel',
-  imports: [CurrencyPipe, CamposUnidadComponent],
+  imports: [IconoComponent, CurrencyPipe, CamposUnidadComponent],
   template: `
     <p class="ayuda">Aquí defines lo que el huésped reserva y a qué precio por noche.</p>
     @if (!unidades().length && !formNueva()) {
       <div class="cta-vacia">
-        <p class="icono" aria-hidden="true">🛏️</p>
+        <app-icono nombre="cama" class="grande" />
         <h3>Falta lo más importante: qué se reserva y a qué precio</h3>
         <p>Sin esto el alojamiento no se puede publicar. ¿Qué ofreces?</p>
         <div class="acciones justify-content-center">
@@ -167,7 +168,7 @@ export class UnidadesNuevasComponent {
 
     @if (formNueva(); as g) {
       <section class="unidad-tarjeta nueva">
-        <h3>{{ modalidadNueva() === 'COMPLETO' ? '🏠 Todo el alojamiento' : '🛏️ Nueva habitación' }}</h3>
+        <h3><app-icono [nombre]="modalidadNueva() === 'COMPLETO' ? 'casa' : 'cama'" /> {{ modalidadNueva() === 'COMPLETO' ? 'Todo el alojamiento' : 'Nueva habitación' }}</h3>
         <app-campos-unidad [grupo]="g" [completo]="modalidadNueva() === 'COMPLETO'" p="n-" />
         <div class="acciones">
           <button type="button" class="btn btn-secundario" (click)="crear()" [disabled]="trabajando() || g.invalid">{{ trabajando() ? 'Guardando…' : 'Agregar' }}</button>

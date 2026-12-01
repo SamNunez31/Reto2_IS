@@ -1,3 +1,4 @@
+import { IconoComponent } from '../../shared/icono';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
@@ -16,10 +17,11 @@ const mal = (c: AbstractControl | null) => conError(c);
 /** Campo que no se puede editar: valor + candado + por qué. */
 @Component({
   selector: 'app-campo-bloqueado',
+  imports: [IconoComponent],
   template: `
     <div class="campo-bloqueado">
       <span class="etiqueta">{{ etiqueta() }}</span>
-      <span class="valor"><span aria-hidden="true">🔒</span> {{ valor() }}</span>
+      <span class="valor"><app-icono nombre="candado" /> {{ valor() }}</span>
       <small class="ayuda">{{ motivo() }}</small>
     </div>
   `,
@@ -155,10 +157,10 @@ export class SecHorariosComponent {
 /** Política de cancelación (con sus tramos reales) y reglas de la casa. Toda reserva se confirma al aprobarse el pago. */
 @Component({
   selector: 'app-sec-reservas',
-  imports: [ReactiveFormsModule, CampoMensajeComponent],
+  imports: [IconoComponent, ReactiveFormsModule, CampoMensajeComponent],
   template: `
     <div [formGroup]="form()">
-      <p class="nota">⚡ Las reservas se confirman al instante, en cuanto se aprueba el pago.</p>
+      <p class="nota"><app-icono nombre="rayo" /> Las reservas se confirman al instante, en cuanto se aprueba el pago.</p>
 
       <fieldset class="bloque">
         <legend>Política de cancelación</legend>
@@ -168,7 +170,7 @@ export class SecHorariosComponent {
           @for (p of c()?.cancellation_policies ?? []; track p.id) {
             <label class="opcion-tarjeta politica">
               <input type="radio" formControlName="politica_id" [value]="p.id" />
-              <span class="icono" aria-hidden="true">{{ politica(p.name).icono }}</span>
+              <span class="icono" aria-hidden="true"><app-icono [nombre]="politica(p.name).icono" /></span>
               <span class="titulo">{{ politica(p.name).titulo }}</span>
               @if (tramos()?.[p.name]; as t) {
                 <ol class="linea-tiempo" aria-label="Penalidad según la anticipación">
@@ -190,10 +192,10 @@ export class SecHorariosComponent {
       <fieldset class="bloque">
         <legend>Reglas de la casa</legend>
         <div class="opciones-amenidad">
-          <label class="opcion-amenidad" [class.elegida]="form().controls.no_fumar.value"><input type="checkbox" formControlName="no_fumar" /> <span aria-hidden="true">🚭</span> No fumar</label>
-          <label class="opcion-amenidad" [class.elegida]="form().controls.no_mascotas.value"><input type="checkbox" formControlName="no_mascotas" /> <span aria-hidden="true">🐾</span> No mascotas</label>
-          <label class="opcion-amenidad" [class.elegida]="form().controls.no_fiestas.value"><input type="checkbox" formControlName="no_fiestas" /> <span aria-hidden="true">🎉</span> No fiestas ni eventos</label>
-          <label class="opcion-amenidad" [class.elegida]="form().controls.silencio.value"><input type="checkbox" formControlName="silencio" /> <span aria-hidden="true">🤫</span> Horario de silencio</label>
+          <label class="opcion-amenidad" [class.elegida]="form().controls.no_fumar.value"><input type="checkbox" formControlName="no_fumar" /> <app-icono nombre="sinFumar" /> No fumar</label>
+          <label class="opcion-amenidad" [class.elegida]="form().controls.no_mascotas.value"><input type="checkbox" formControlName="no_mascotas" /> <app-icono nombre="sinMascotas" /> No mascotas</label>
+          <label class="opcion-amenidad" [class.elegida]="form().controls.no_fiestas.value"><input type="checkbox" formControlName="no_fiestas" /> <app-icono nombre="sinFiestas" /> No fiestas ni eventos</label>
+          <label class="opcion-amenidad" [class.elegida]="form().controls.silencio.value"><input type="checkbox" formControlName="silencio" /> <app-icono nombre="silencio" /> Horario de silencio</label>
         </div>
         @if (form().controls.silencio.value) {
           <div class="grupo hora-silencio">
@@ -221,7 +223,7 @@ export class SecReservasComponent {
   readonly mal = mal;
   readonly lineas = lineasTramos;
   politica(n: string) {
-    return NOMBRE_POLITICA[n] ?? { titulo: n, icono: '📄' };
+    return NOMBRE_POLITICA[n] ?? { titulo: n, icono: 'documento' };
   }
   texto(): string {
     return reglasTexto(this.form().value);
@@ -264,6 +266,7 @@ export class SecTextoComponent {
 /** Amenidades agrupadas por categoría (el valor del control es la lista de ids). */
 @Component({
   selector: 'app-sec-amenidades',
+  imports: [IconoComponent],
   template: `
     @for (g of grupos(); track g.categoria) {
       <fieldset class="bloque">
@@ -272,7 +275,7 @@ export class SecTextoComponent {
           @for (a of g.items; track a.id) {
             <label class="opcion-amenidad" [class.elegida]="tiene(a.id)">
               <input type="checkbox" [checked]="tiene(a.id)" (change)="alternar(a.id)" />
-              <span class="icono" aria-hidden="true">{{ icono(a.name) }}</span> {{ a.name }}
+              <app-icono [nombre]="icono(a.name)" /> {{ a.name }}
             </label>
           }
         </div>
@@ -298,7 +301,7 @@ export class SecAmenidadesComponent {
     c.markAsDirty();
   }
   icono(n: string): string {
-    return ICONO_AMENIDAD[n] ?? '✔️';
+    return ICONO_AMENIDAD[n] ?? 'marca';
   }
 }
 

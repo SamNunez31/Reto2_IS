@@ -1,3 +1,4 @@
+import { IconoComponent } from '../../shared/icono';
 import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { ObservabilidadService, SnapshotObs } from '../../core/services/observabilidad.service';
 import { ConfirmarService } from '../../shared/confirmar';
@@ -14,6 +15,7 @@ const NOMBRE_TIPO: Record<string, string> = {
  */
 @Component({
   selector: 'app-observabilidad',
+  imports: [IconoComponent],
   template: `
     <section aria-labelledby="obs-titulo">
       <!-- Como página propia (/observabilidad) es el h1; dentro del panel admin va bajo su h1 "Administración" -->
@@ -68,7 +70,7 @@ const NOMBRE_TIPO: Record<string, string> = {
                 @for (e of ultimos(); track $index) {
                   <tr [class.fila-error]="esError(e.tipo)">
                     <td class="nowrap">{{ hora(e.t) }}</td>
-                    <td class="nowrap">@if (esError(e.tipo)) { <span aria-hidden="true">⚠ </span> }{{ nombre(e.tipo) }}</td>
+                    <td class="nowrap">@if (esError(e.tipo)) { <app-icono nombre="aviso" />  }{{ nombre(e.tipo) }}</td>
                     <td class="obs-detalle">{{ e.detalle }}@if (e.tipo === 'api') { · {{ e.datos?.['estado'] }} · {{ e.datos?.['ms'] }} ms }</td>
                   </tr>
                 } @empty { <tr><td colspan="3">Aún no hay eventos. Navega por el sitio o genera un evento de demostración.</td></tr> }

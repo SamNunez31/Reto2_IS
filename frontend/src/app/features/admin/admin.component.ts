@@ -1,3 +1,4 @@
+import { IconoComponent } from '../../shared/icono';
 import { CurrencyPipe, DatePipe, JsonPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { enVivo } from '../../shared/en-vivo';
@@ -34,7 +35,7 @@ type Pestana = 'indicadores' | 'alojamientos' | 'reservas' | 'habitaciones' | 'i
 /** Panel del ADMIN, operador de Posada EC: catálogo de alojamientos, reservas, reseñas, usuarios y configuración. */
 @Component({
   selector: 'app-admin',
-  imports: [
+  imports: [IconoComponent, 
     CurrencyPipe, DatePipe, JsonPipe, FormsModule, RouterLink, AlertaErrorComponent, CargandoComponent, EstadoComponent, CalificacionComponent, PagoComponent,
     DashboardAdminComponent, ObservabilidadComponent, FiltroDirective, OjoClaveComponent, CheckinDialogoComponent, SalidaDialogoComponent, HabitacionesComponent, PaginadorComponent,
   ],
@@ -208,7 +209,7 @@ type Pestana = 'indicadores' | 'alojamientos' | 'reservas' | 'habitaciones' | 'i
                       @if (s.titular_identificacion) {
                         <small class="doc">{{ tipoDoc(s) }} {{ s.titular_identificacion }}</small>
                       } @else {
-                        <small class="sin-doc">⚠ Sin identificación registrada</small>
+                        <small class="sin-doc"><app-icono nombre="aviso" /> Sin identificación registrada</small>
                       }
                     }
                     @if (s.estado === 'CANCELADA' && (s.cancelada_por || s.motivo_cancelacion)) {
@@ -552,63 +553,10 @@ type Pestana = 'indicadores' | 'alojamientos' | 'reservas' | 'habitaciones' | 'i
     <app-checkin-dialogo [reserva]="checkin()" [enviando]="enviandoCheckin()" [esHotel]="esHotel()" [numerada]="numerada()" [libres]="libres()" [sugerencias]="sugerencias()" [alojamientoCodigo]="alojamientoCheckin()" (confirmar)="confirmarCheckin($event)" (cerrar)="cerrarCheckin()" />
   `,
   styles: `.mt { margin-top: 1rem; }
-    /* Buscador: un solo control continuo (texto · estado · lupa), como en los portales de reservas */
-    .barra-admin { display: flex; align-items: center; justify-content: space-between; gap: 1rem 1.25rem; flex-wrap: wrap; margin-bottom: 1rem; }
-    .buscador-adm { display: flex; align-items: center; gap: 0; flex: 1 1 26rem; max-width: 40rem; min-width: 16rem; margin: 0; height: 3rem;
-                background: var(--c-superficie, #fff); border: 1px solid var(--gris-300, #ddd); border-radius: 999px; padding: 0 .3rem 0 1.1rem;
-                transition: box-shadow .15s ease, border-color .15s ease; }
-    .buscador-adm:focus-within { border-color: var(--c-acento); box-shadow: 0 0 0 3px rgb(0 0 0 / .06); }
-    .buscador-texto { display: flex; align-items: center; gap: .55rem; flex: 1 1 auto; min-width: 0; color: var(--c-suave, #8a8a82); }
-    .buscador-texto input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; height: 2.6rem; padding: 0; font: inherit; color: var(--c-texto); }
-    .buscador-texto input:focus { outline: none; box-shadow: none; }
-    .buscador-sep { width: 1px; height: 1.6rem; background: var(--gris-300, #e4e2dd); margin: 0 .9rem; flex: none; }
-    .buscador-estado { display: flex; flex-direction: row; align-items: center; gap: .5rem; margin: 0; flex: none; }
-    .buscador-etiqueta { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--gris-700); line-height: 1; }
-    .buscador-estado select { border: 0; background-color: transparent; height: 2rem; padding: 0 1.4rem 0 0; font: inherit; font-weight: 600; width: auto; min-width: 7rem; }
-    .buscador-estado select:focus { outline: none; box-shadow: none; }
-    .buscador-ir { flex: none; width: 2.4rem; height: 2.4rem; margin-left: .6rem; border: 0; border-radius: 50%; cursor: pointer;
-                   background: var(--c-acento); color: #fff; display: inline-flex; align-items: center; justify-content: center; transition: .15s ease; }
-    .buscador-ir:hover { background: var(--c-acento-osc); }
-    .buscador-ir .ico { width: 1.15rem; height: 1.15rem; stroke-width: 2.1; margin: 0; }
-    .nuevo-aloj { flex: none; height: 3rem; padding: 0 1.3rem; border-radius: 999px; }
-    @media (max-width: 767.98px) {
-      .buscador-adm { flex-wrap: wrap; border-radius: var(--radio-l, 1rem); padding: .6rem .8rem; }
-      .buscador-texto { flex-basis: 100%; }
-      .buscador-sep { display: none; }
-      .buscador-estado { flex: 1 1 auto; }
-    }
-    /* Acciones de cada fila: compactas, con la destructiva separada del resto */
-    /* Catálogos: tarjetas por lista, con encabezado, grupos y formulario propio */
-    .cat-intro { color: var(--gris-700); margin: 0 0 1rem; max-width: 46rem; }
-    .cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
-    .cat-grid .cat-card { margin: 0; } .cat-ancho { grid-column: 1 / -1; }
-    @media (max-width: 991.98px) { .cat-grid { grid-template-columns: 1fr; } }
-    .cat-cab { display: flex; gap: .8rem; align-items: flex-start; margin-bottom: 1rem; }
-    .cat-cab h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: .5rem; }
-    .cat-cab .ayuda { margin: .2rem 0 0; }
-    .cat-ico { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
-               background: var(--c-primario-suave); color: var(--c-primario-osc); }
-    .cat-ico .ico { width: 1.25rem; height: 1.25rem; }
-    .cat-cuenta { font-size: .75rem; font-weight: 700; padding: .05rem .5rem; border-radius: 999px; background: var(--gris-200, #ece9e3); color: var(--gris-700); }
-    .cat-grupo { display: grid; grid-template-columns: 9.5rem 1fr; gap: .4rem 1rem; align-items: start; padding: .65rem 0; border-top: 1px solid var(--c-borde-suave); }
-    .cat-grupo h3 { margin: .25rem 0 0; font-size: .8rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--gris-700); }
-    @media (max-width: 575.98px) { .cat-grupo { grid-template-columns: 1fr; } }
-    .cat-chips { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; }
-    .cat-chips li { display: inline-flex; align-items: center; gap: .4rem; background: var(--c-primario-suave); color: var(--c-primario-osc);
-                    border-radius: 999px; padding: .25rem .8rem; font-size: .88rem; font-weight: 500; }
-    .cat-chips li .ico { width: .95rem; height: .95rem; }
-    .cat-politicas { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
-    .cat-politicas li { display: grid; gap: .15rem; padding: .7rem .9rem; border: 1px solid var(--c-borde-suave); border-left: 4px solid var(--c-primario, #b4521f); border-radius: 10px; }
-    .cat-politicas strong { font-size: .95rem; } .cat-politicas span { font-size: .88rem; color: var(--gris-700); }
-    .cat-form { margin-top: .4rem; padding: 1rem; border-radius: 12px; background: var(--c-fondo, #f7f4ef); }
-    .cat-form h3 { margin: 0 0 .6rem; font-size: .95rem; }
-    .cat-form-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: .75rem; align-items: end; }
-    .cat-form-fila label { margin: 0; } .cat-form-fila .btn { height: 2.75rem; margin: 0; white-space: nowrap; }
-    @media (max-width: 767.98px) { .cat-form-fila { grid-template-columns: 1fr; } }
     /* Reservas: filtros en línea y tabla legible */
     .filtros-res { display: flex; gap: .9rem; flex-wrap: wrap; align-items: flex-end; }
     .filtro-campo { display: grid; gap: .25rem; margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--gris-700); }
-    .filtro-campo select { width: auto; min-width: 11rem; height: 2.6rem; border-radius: 999px; padding: 0 2rem 0 1rem; font-size: .92rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--c-texto); }
+    .filtro-campo select { width: auto; min-width: 11rem; height: 2.6rem; border-radius: var(--radio-control); padding: 0 2rem 0 1rem; font-size: .92rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--c-texto); }
     th.th-der, td.num-der { text-align: right; } .nowrap { white-space: nowrap; }
     .num-der { font-variant-numeric: tabular-nums; font-weight: 600; }
     .fila-reserva td { vertical-align: middle; padding-top: .8rem; padding-bottom: .8rem; }
@@ -619,7 +567,7 @@ type Pestana = 'indicadores' | 'alojamientos' | 'reservas' | 'habitaciones' | 'i
     .acciones-col > * { margin: 0 !important; }
     td.acciones-fila { text-align: right; white-space: nowrap; }
     .acciones-fila > * { vertical-align: middle; margin: 0 0 0 .35rem; }
-    .acciones-fila .btn { height: 2rem; padding: 0 .7rem; font-size: .85rem; border-radius: 999px; }
+    .acciones-fila .btn { height: 2rem; padding: 0 .7rem; font-size: .85rem; }
     .fila-usuario.inactivo .usuario-datos, .fila-usuario.inactivo .avatar { opacity: .55; }
     .fila-usuario td { vertical-align: middle; }
     .meta { color: var(--gris-700); margin: 0 0 .6rem; }
@@ -637,8 +585,8 @@ type Pestana = 'indicadores' | 'alojamientos' | 'reservas' | 'habitaciones' | 'i
                border: 1px solid var(--gris-300, #ddd); background: transparent; color: var(--gris-700); cursor: pointer; transition: .15s ease; }
     .ico-btn:hover { background: var(--c-fondo, #f2f1ee); color: var(--c-texto); border-color: var(--c-texto); transform: translateY(-1px); }
     .ico-btn:disabled { opacity: .45; cursor: progress; transform: none; }
-    .ico-ok:hover { background: #e7f4ec; color: #1d6b3f; border-color: #1d6b3f; }
-    .ico-peligro:hover { background: #fde8e6; color: #8a1c13; border-color: #8a1c13; }
+    .ico-ok:hover { background: var(--c-ok-fondo); color: var(--c-ok-texto); border-color: var(--c-ok-texto); }
+    .ico-peligro:hover { background: var(--c-error-fondo); color: var(--c-error-texto); border-color: var(--c-error-texto); }
     .tipo { display: inline-flex; align-items: center; gap: .4rem; }
     .tipo .ico { color: var(--c-suave, #8a8a82); }
     .num { font-variant-numeric: tabular-nums; color: var(--gris-700); }
@@ -658,7 +606,7 @@ type Pestana = 'indicadores' | 'alojamientos' | 'reservas' | 'habitaciones' | 'i
     @keyframes pulso { from { transform: scale(1); opacity: .6; } to { transform: scale(2.6); opacity: 0; } }
     .doc, .motivo, .sin-doc { display: block; color: var(--gris-700); font-size: .8rem; }
     .sin-doc { color: #8a5200; font-weight: 600; }
-    .badge-cancelada { background: #fde8e6; color: #8a1c13; margin-left: .35rem; } .filtro-inline { max-width: 240px; } pre { white-space: pre-wrap; font-size: .8rem; max-width: 420px; }
+    .badge-cancelada { margin-left: .35rem; } .filtro-inline { max-width: 240px; } pre { white-space: pre-wrap; font-size: .8rem; max-width: 420px; }
     .busqueda-barra { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-bottom: 1rem; }
     .busqueda-barra label { flex: 1 1 260px; max-width: 420px; } .busqueda-barra .btn { flex: 0 0 auto; }
     .filtros-aloj { align-items: flex-end; flex-wrap: wrap; } `,
