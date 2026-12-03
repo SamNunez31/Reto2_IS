@@ -13,11 +13,26 @@ Ejecutado el 2026-12-02 por Sam, en local (`docker-compose.microservicios.yml`, 
 | Estado HTTP de la reserva | — | 201 (`BK-HOTEL-8D10E9D9`, 64 ms, 19:42:36) | — |
 | Eventos pendientes | — | `ReservaCreada` (id 79) y `PagoRegistrado` (id 80) | ambos con `publicado_en` = 00:43:45 UTC (19:43:45 local) |
 | Segundos hasta quedar en 0 pendientes | — | — | ~9 s tras ejecutar `start integration` (19:43:36 → 19:43:45; el `echo` de la hora precede al `start`, así que es aproximado) |
-| Mensajes en `q.posada.auditoria` | **no medido** | **no medido** | **no medido** |
+| Mensajes en `q.posada.auditoria` | no medido | no medido | 0 listos, 0 sin confirmar, 1 consumidor (19:46) |
+
+## Verificación en el bus (19:46, tras revertir)
+
+- `q.posada.auditoria` y `q.posada.notificaciones`: 0 listos, 0 sin confirmar, 1 consumidor cada una. Sus colas `.retry` y `.dlq`: 0.
+- Tabla `evento_procesado` (clave primaria `consumidor, evento_id`, así que un consumidor no puede registrar dos veces el mismo evento):
+
+| consumidor | evento_id | procesado_en (UTC) |
+|---|---|---|
+| auditoria | 79 | 00:43:45.031 |
+| notificaciones | 79 | 00:43:45.032 |
+| auditoria | 80 | 00:43:45.032 |
+
+  Cada evento aparece una sola vez por consumidor. El evento 80 (`PagoRegistrado`) lo procesó solo `auditoria`; no se comprobó en el código si `notificaciones` no está suscrita a ese tipo, por lo que no se afirma el motivo.
+- `q.posada.stock`: **18 mensajes listos y 0 consumidores**. Nadie consume esa cola en este entorno; el log de `reservations` decía `stock_grpc_desactivado` (`STOCK_REST_URL` y `STOCK_GRPC_TARGET` vacíos). No se verificó en el código dónde se registra el consumidor de stock. Estos 18 mensajes no son de este experimento: se acumulan mientras no haya consumidor.
 
 ## Qué NO se verificó
 
-- No se midió que los eventos llegaran a RabbitMQ ni que los consumidores los procesaran una sola vez. Lo comprobado es que el outbox quedó en 0 pendientes y sin filas nuevas ni perdidas. La no duplicación en el bus queda sin evidencia.
+- No se midió `q.posada.auditoria` antes ni durante la falla, solo al final.
+- No hay captura del panel de RabbitMQ en este documento.
 - Una sola ejecución; no se repitió.
 
 ## Hallazgos que aparecieron durante la preparación (no provocados)
