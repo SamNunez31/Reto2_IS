@@ -271,7 +271,14 @@ class _DetalleScreenState extends State<DetalleScreen> {
         if (d.salidaHasta != null) _dato(Icons.logout, 'Salida hasta ${d.salidaHasta}'),
         if (d.nochesMin != null && d.nochesMax != null)
           _dato(Icons.nights_stay_outlined, 'Estancia de ${d.nochesMin} a ${d.nochesMax} noches'),
-        if (d.politica != null) _Politica(d.politica!),
+        if (d.politica != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: BloquePolitica(
+              nombre: d.politica!.nombre,
+              descripcion: d.politica!.descripcion,
+            ),
+          ),
       ],
     ];
   }
@@ -485,51 +492,6 @@ class _DetalleScreenState extends State<DetalleScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Política de cancelación en un bloque tonal, porque afecta al reembolso.
-class _Politica extends StatelessWidget {
-  const _Politica(this.politica);
-
-  final Politica politica;
-
-  @override
-  Widget build(BuildContext context) {
-    final esquema = Theme.of(context).colorScheme;
-    final texto = Theme.of(context).textTheme;
-    return Container(
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: esquema.tertiaryContainer,
-        borderRadius: BorderRadius.circular(Formas.campo),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.policy_outlined, color: esquema.onTertiaryContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Cancelación ${politica.nombre}',
-                    style: texto.titleSmall?.copyWith(color: esquema.onTertiaryContainer),
-                  ),
-                  if (politica.descripcion != null)
-                    TextSpan(
-                      text: '\n${politica.descripcion}',
-                      style: texto.bodyMedium?.copyWith(color: esquema.onTertiaryContainer),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

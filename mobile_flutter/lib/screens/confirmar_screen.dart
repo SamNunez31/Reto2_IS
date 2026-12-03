@@ -5,6 +5,7 @@ import '../models/alojamiento.dart';
 import '../providers/app_state_provider.dart';
 import '../services/api_service.dart';
 import '../services/intentos.dart';
+import '../tema/widgets_posada.dart';
 import 'comunes.dart';
 import 'voucher_qr_screen.dart';
 
@@ -125,18 +126,64 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
     }
   }
 
-  Widget _campo(String etiqueta, TextEditingController control) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+  Widget _campo(String etiqueta, TextEditingController control, IconData icono,
+          {TextInputType? teclado}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
         child: TextFormField(
           controller: control,
           enabled: !_enviando,
+          keyboardType: teclado,
           validator: (v) => (v ?? '').trim().isEmpty ? 'Campo obligatorio' : null,
-          decoration: InputDecoration(labelText: etiqueta, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: etiqueta, prefixIcon: Icon(icono)),
         ),
       );
 
+  /// Línea del resumen con ícono al inicio.
+  Widget _dato(IconData icono, String texto) {
+    final esquema = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(children: [
+        Icon(icono, size: 20, color: esquema.onSurfaceVariant),
+        const SizedBox(width: 10),
+        Expanded(child: Text(texto, style: Theme.of(context).textTheme.bodyMedium)),
+      ]),
+    );
+  }
+
+  String _plural(int n, String uno, String varios) => '$n ${n == 1 ? uno : varios}';
+
+  /// Total congelado por el preview; mientras se calcula o si falla, se dice.
+  Widget _total(Preview? preview) {
+    final esquema = Theme.of(context).colorScheme;
+    final texto = Theme.of(context).textTheme;
+    final Widget valor = _cotizando
+        ? Text('Calculando total…', style: texto.bodyLarge)
+        : preview == null
+            ? Text('Total no disponible',
+                style: texto.bodyLarge?.copyWith(color: esquema.onSurfaceVariant))
+            : Text(usd(preview.total),
+                style: texto.headlineMedium?.copyWith(color: esquema.primary));
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Expanded(
+            child: Text('Total a pagar',
+                style: texto.titleMedium?.copyWith(color: esquema.onSurfaceVariant)),
+          ),
+          valor,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
     final texto = Theme.of(context).textTheme;
     final preview = _intento.preview;
     final politica = widget.producto.politica;
@@ -145,60 +192,137 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
       child: Scaffold(
         appBar: AppBar(title: const Text('Confirmar reserva')),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formulario,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(widget.alojamiento, style: texto.titleLarge),
-              Text(widget.producto.nombre),
-              Text('${fecha(widget.fechas.start)} – ${fecha(widget.fechas.end)}'),
-              Text('${widget.adultos} adultos · ${widget.habitaciones} habitaciones'),
-              if (politica != null)
-                Text('Cancelación ${politica.nombre}: ${politica.descripcion ?? ''}',
-                    style: texto.bodySmall),
-              const SizedBox(height: 8),
-              Text(
-                _cotizando
-                    ? 'Calculando total…'
-                    : preview == null
-                        ? 'Total no disponible'
-                        : 'Total: ${usd(preview.total)}',
-                style: texto.titleMedium,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Form(
+                key: _formulario,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  // Resumen de la estancia y total.
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(widget.alojamiento, style: texto.titleLarge),
+                        const SizedBox(height: 2),
+                        Text(widget.producto.nombre,
+                            style: texto.bodyLarge?.copyWith(color: esquema.onSurfaceVariant)),
+                        _dato(Icons.event_outlined,
+                            '${fecha(widget.fechas.start)} – ${fecha(widget.fechas.end)}'),
+                        _dato(
+                          Icons.group_outlined,
+                          '${_plural(widget.adultos, 'adulto', 'adultos')} · '
+                          '${_plural(widget.habitaciones, 'habitación', 'habitaciones')}',
+                        ),
+                        const Divider(height: 32),
+                        _total(preview),
+                      ]),
+                    ),
+                  ),
+                  if (politica != null) ...[
+                    const SizedBox(height: 12),
+                    BloquePolitica(nombre: politica.nombre, descripcion: politica.descripcion),
+                  ],
+                  const Seccion('Datos del huésped', icono: Icons.person_outline),
+                  _campo('Nombres', _nombres, Icons.badge_outlined),
+                  _campo('Apellidos', _apellidos, Icons.badge_outlined),
+                  _campo('Correo', _correo, Icons.mail_outline,
+                      teclado: TextInputType.emailAddress),
+                  const Seccion('Forma de pago', icono: Icons.account_balance_wallet_outlined),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.credit_card),
+                        label: Text('Tarjeta (simulada)'),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.payments_outlined),
+                        label: Text('Efectivo'),
+                      ),
+                    ],
+                    selected: {_efectivo},
+                    onSelectionChanged:
+                        _enviando ? null : (s) => setState(() => _efectivo = s.first),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.info_outline, size: 18, color: esquema.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _efectivo
+                            ? 'Pagas al llegar: la reserva queda con pago pendiente.'
+                            : 'Pago simulado: no se piden datos de tarjeta.',
+                        style: texto.bodyMedium?.copyWith(color: esquema.onSurfaceVariant),
+                      ),
+                    ),
+                  ]),
+                  if (_error != null) ...[
+                    const SizedBox(height: 20),
+                    BloqueError(_error!),
+                  ],
+                ]),
               ),
-              const SizedBox(height: 16),
-              _campo('Nombres', _nombres),
-              _campo('Apellidos', _apellidos),
-              _campo('Correo', _correo),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Tarjeta (simulada)')),
-                  ButtonSegment(value: true, label: Text('Efectivo')),
-                ],
-                selected: {_efectivo},
-                onSelectionChanged:
-                    _enviando ? null : (s) => setState(() => _efectivo = s.first),
-              ),
-              Text(
-                _efectivo
-                    ? 'Pagas al llegar: la reserva queda con pago pendiente.'
-                    : 'Pago simulado: no se piden datos de tarjeta.',
-                style: texto.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(_error!,
-                      style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                ),
-              if (preview == null && !_cotizando)
-                OutlinedButton(onPressed: _cotizar, child: const Text('Reintentar')),
-              FilledButton(
-                onPressed: _enviando || _cotizando || preview == null ? null : _confirmar,
-                child: Text(_enviando ? 'Confirmando…' : 'Confirmar'),
-              ),
-            ]),
+            ),
           ),
+        ),
+        // Acción principal fija abajo, siempre a la vista.
+        bottomNavigationBar: _BarraConfirmar(
+          enviando: _enviando,
+          puedeConfirmar: !(_enviando || _cotizando || preview == null),
+          mostrarReintentar: preview == null && !_cotizando,
+          confirmar: _confirmar,
+          reintentar: _cotizar,
+        ),
+      ),
+    );
+  }
+}
+
+class _BarraConfirmar extends StatelessWidget {
+  const _BarraConfirmar({
+    required this.enviando,
+    required this.puedeConfirmar,
+    required this.mostrarReintentar,
+    required this.confirmar,
+    required this.reintentar,
+  });
+
+  final bool enviando;
+  final bool puedeConfirmar;
+  final bool mostrarReintentar;
+  final VoidCallback confirmar;
+  final VoidCallback reintentar;
+
+  @override
+  Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: esquema.surfaceContainerLow,
+        border: Border(top: BorderSide(color: esquema.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(children: [
+            if (mostrarReintentar) ...[
+              Expanded(
+                child: OutlinedButton(onPressed: reintentar, child: const Text('Reintentar')),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: FilledButton(
+                onPressed: puedeConfirmar ? confirmar : null,
+                child: Text(enviando ? 'Confirmando…' : 'Confirmar'),
+              ),
+            ),
+          ]),
         ),
       ),
     );

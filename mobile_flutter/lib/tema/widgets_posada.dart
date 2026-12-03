@@ -145,6 +145,82 @@ class SelloEstado extends StatelessWidget {
   }
 }
 
+/// Error de un formulario o de una acción, en un bloque tonal con ícono.
+/// Se anuncia como región viva para el lector de pantalla.
+class BloqueError extends StatelessWidget {
+  const BloqueError(this.mensaje, {super.key});
+
+  final String mensaje;
+
+  @override
+  Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: esquema.errorContainer,
+          borderRadius: BorderRadius.circular(Formas.campo),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.error_outline, color: esquema.onErrorContainer),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              mensaje,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: esquema.onErrorContainer),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Política de cancelación en un bloque ocre, porque define el reembolso.
+class BloquePolitica extends StatelessWidget {
+  const BloquePolitica({super.key, required this.nombre, this.descripcion});
+
+  final String nombre;
+  final String? descripcion;
+
+  @override
+  Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    final texto = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: esquema.tertiaryContainer,
+        borderRadius: BorderRadius.circular(Formas.campo),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.policy_outlined, color: esquema.onTertiaryContainer),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                text: 'Cancelación $nombre',
+                style: texto.titleSmall?.copyWith(color: esquema.onTertiaryContainer),
+              ),
+              if (descripcion != null)
+                TextSpan(
+                  text: '\n$descripcion',
+                  style: texto.bodyMedium?.copyWith(color: esquema.onTertiaryContainer),
+                ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 /// Título de un bloque dentro de una pantalla (más aire arriba que abajo).
 class Seccion extends StatelessWidget {
   const Seccion(this.titulo, {super.key, this.icono});

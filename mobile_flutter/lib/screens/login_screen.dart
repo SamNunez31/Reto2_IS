@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_state_provider.dart';
 import '../services/api_service.dart';
-import '../tema/tema_posada.dart';
 import '../tema/widgets_posada.dart';
 
 /// Inicio de sesión y registro de huéspedes.
@@ -170,7 +169,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (_registro)
                           _campo('Teléfono (opcional)', _telefono,
                               icono: Icons.phone_outlined, teclado: TextInputType.phone),
-                        if (_error != null) _ErrorFormulario(_error!),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: BloqueError(_error!),
+                          ),
                         const SizedBox(height: 8),
                         FilledButton(
                           key: const Key('enviar'),
@@ -240,44 +243,6 @@ class _Cabecera extends StatelessWidget {
           ),
           const FajaAndina(alto: 22),
         ],
-      ),
-    );
-  }
-}
-
-/// Error del servidor (credenciales, cuenta de admin…) en un bloque tonal.
-class _ErrorFormulario extends StatelessWidget {
-  const _ErrorFormulario(this.mensaje);
-
-  final String mensaje;
-
-  @override
-  Widget build(BuildContext context) {
-    final esquema = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Semantics(
-        liveRegion: true,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: esquema.errorContainer,
-            borderRadius: BorderRadius.circular(Formas.campo),
-          ),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.error_outline, color: esquema.onErrorContainer),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                mensaje,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: esquema.onErrorContainer),
-              ),
-            ),
-          ]),
-        ),
       ),
     );
   }
