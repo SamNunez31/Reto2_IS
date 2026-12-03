@@ -245,7 +245,7 @@ class _Boleto extends StatelessWidget {
               ]),
             ]),
           ),
-          const _Perforacion(),
+          const Perforacion(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -292,56 +292,4 @@ class _Boleto extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Línea perforada con muescas a los lados, como el talón de un boleto.
-class _Perforacion extends StatelessWidget {
-  const _Perforacion();
-
-  @override
-  Widget build(BuildContext context) {
-    final esquema = Theme.of(context).colorScheme;
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: 20,
-        child: CustomPaint(
-          painter: _PintorPerforacion(
-            muesca: Theme.of(context).scaffoldBackgroundColor,
-            borde: esquema.outlineVariant,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PintorPerforacion extends CustomPainter {
-  _PintorPerforacion({required this.muesca, required this.borde});
-
-  final Color muesca;
-  final Color borde;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final medio = size.height / 2;
-    final linea = Paint()
-      ..color = borde
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-    for (var x = 18.0; x < size.width - 18; x += 10) {
-      canvas.drawLine(Offset(x, medio), Offset(x + 4, medio), linea);
-    }
-    final relleno = Paint()..color = muesca;
-    final contorno = Paint()
-      ..color = borde
-      ..style = PaintingStyle.stroke;
-    for (final x in [0.0, size.width]) {
-      canvas.drawCircle(Offset(x, medio), 9, relleno);
-      canvas.drawCircle(Offset(x, medio), 9, contorno);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PintorPerforacion anterior) =>
-      anterior.muesca != muesca || anterior.borde != borde;
 }
