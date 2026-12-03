@@ -352,7 +352,7 @@ class _Valoracion extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: esquema.secondaryContainer,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(Formas.sello),
                 ),
                 child: Text(
                   calificacion.toStringAsFixed(1),
