@@ -72,4 +72,33 @@ void main() {
     expect(await almacen.leer(), isNotNull);
     expect(estado.prefs.containsKey('sesion'), isFalse);
   });
+
+  group('migración desde SharedPreferences', () {
+    test('pasa la sesión vigente al almacén seguro y la borra de prefs', () async {
+      final almacen = AlmacenSesionMemoria();
+      final texto = jsonEncode(sesionDe(vigente).toJson());
+      final estado = await crear(almacen, prefsIniciales: {'sesion': texto});
+      expect(await almacen.leer(), texto);
+      expect(estado.prefs.containsKey('sesion'), isFalse);
+      expect(estado.sesion?.email, 'a@b.ec');
+    });
+
+    test('si la sesión vieja ya venció, solo se borra', () async {
+      final almacen = AlmacenSesionMemoria();
+      final estado = await crear(almacen,
+          prefsIniciales: {'sesion': jsonEncode(sesionDe(vencido).toJson())});
+      expect(await almacen.leer(), isNull);
+      expect(estado.prefs.containsKey('sesion'), isFalse);
+      expect(estado.sesion, isNull);
+    });
+
+    test('si el almacén ya tiene sesión, no se pisa con la vieja', () async {
+      final nueva = jsonEncode(sesionDe(vigente).toJson());
+      final almacen = AlmacenSesionMemoria(nueva);
+      final vieja = jsonEncode(sesionDe(jwt(vence: DateTime.now().add(const Duration(hours: 1)))).toJson());
+      final estado = await crear(almacen, prefsIniciales: {'sesion': vieja});
+      expect(await almacen.leer(), nueva);
+      expect(estado.prefs.containsKey('sesion'), isFalse);
+    });
+  });
 }

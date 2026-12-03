@@ -31,7 +31,31 @@ class AppStateProvider extends ChangeNotifier {
   /// Null si no hay sesión o ya venció (el JWT dura 30 minutos).
   Sesion? get sesion => _sesion?.vencida() == true ? null : _sesion;
 
+  /// Versiones anteriores guardaban la sesión en SharedPreferences (texto plano).
+  /// Si el almacén seguro está vacío y el JWT sigue vigente, se pasa allí; en
+  /// cualquier caso se borra la copia vieja. Si falla el almacén, se conserva.
+  Future<void> _migrarSesionAntigua() async {
+    final vieja = prefs.getString(_claveSesion);
+    if (vieja == null) return;
+    try {
+      if (await almacen.leer() == null && _vigente(vieja)) await almacen.guardar(vieja);
+    } catch (_) {
+      return; // No se pudo escribir en el almacén: no se pierde la copia vieja.
+    }
+    await prefs.remove(_claveSesion);
+  }
+
+  bool _vigente(String texto) {
+    try {
+      final s = Sesion.fromJson(Map<String, dynamic>.from(jsonDecode(texto) as Map));
+      return s.token.isNotEmpty && !s.vencida();
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _restaurarSesion() async {
+    await _migrarSesionAntigua();
     String? guardada;
     try {
       guardada = await almacen.leer();
