@@ -30,14 +30,31 @@ class Aviso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    final fondo = esError ? esquema.errorContainer : esquema.surfaceContainer;
+    final frente = esError ? esquema.onErrorContainer : esquema.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
       child: Column(children: [
-        Icon(esError ? Icons.cloud_off : Icons.inventory_2_outlined, size: 48),
-        const SizedBox(height: 12),
-        Text(mensaje, textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: reintentar, child: const Text('Reintentar')),
+        Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(color: fondo, shape: BoxShape.circle),
+          child: Icon(esError ? Icons.cloud_off : Icons.holiday_village_outlined,
+              size: 34, color: frente),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          mensaje,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 20),
+        FilledButton.tonalIcon(
+          onPressed: reintentar,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Reintentar'),
+        ),
       ]),
     );
   }

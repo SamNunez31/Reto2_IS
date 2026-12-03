@@ -25,3 +25,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    # Fraunces variable (OFL, ver assets/fonts/OFL.txt): títulos y precios.
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Variable.ttf

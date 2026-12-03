@@ -9,6 +9,7 @@ import 'screens/mis_reservas_screen.dart';
 import 'services/almacen_sesion.dart';
 import 'services/api_service.dart';
 import 'services/dispositivo.dart';
+import 'tema/tema_posada.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +35,9 @@ class PosadaApp extends StatelessWidget {
         locale: const Locale('es'),
         supportedLocales: const [Locale('es')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E))),
+        theme: temaClaro(),
+        darkTheme: temaOscuro(),
+        themeMode: ThemeMode.system,
         routes: {
           '/': (_) => const CatalogoScreen(),
           '/login': (_) => const LoginScreen(),
