@@ -6,6 +6,7 @@ import 'providers/app_state_provider.dart';
 import 'screens/catalogo_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/mis_reservas_screen.dart';
+import 'services/almacen_sesion.dart';
 import 'services/api_service.dart';
 import 'services/dispositivo.dart';
 
@@ -13,7 +14,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   final api = ApiService(huella: await huellaDispositivo(prefs));
-  runApp(PosadaApp(estado: AppStateProvider(api: api, prefs: prefs)));
+  final estado = AppStateProvider(api: api, prefs: prefs, almacen: AlmacenSesionSeguro());
+  await estado.restaurada; // evita mostrar "sin sesión" un instante al arrancar
+  runApp(PosadaApp(estado: estado));
 }
 
 class PosadaApp extends StatelessWidget {

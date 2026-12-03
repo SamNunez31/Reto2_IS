@@ -6,18 +6,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/reserva_item.dart';
 import '../models/servicio_item.dart';
 import '../models/sesion.dart';
+import '../services/almacen_sesion.dart';
 import '../services/api_service.dart';
 import '../services/intentos.dart';
 
 class AppStateProvider extends ChangeNotifier {
-  AppStateProvider({required this.api, required this.prefs}) {
-    _restaurarSesion();
+  AppStateProvider({required this.api, required this.prefs, required this.almacen}) {
+    restaurada = _restaurarSesion();
   }
 
+  /// Clave que usaban las versiones anteriores en SharedPreferences (texto plano).
   static const _claveSesion = 'sesion';
 
   final ApiService api;
   final SharedPreferences prefs;
+  final AlmacenSesion almacen;
+
+  /// Se completa cuando ya se intentó restaurar la sesión guardada.
+  late final Future<void> restaurada;
 
   // ---- Sesión ----
   Sesion? _sesion;
@@ -25,12 +31,20 @@ class AppStateProvider extends ChangeNotifier {
   /// Null si no hay sesión o ya venció (el JWT dura 30 minutos).
   Sesion? get sesion => _sesion?.vencida() == true ? null : _sesion;
 
-  void _restaurarSesion() {
-    final guardada = prefs.getString(_claveSesion);
+  Future<void> _restaurarSesion() async {
+    String? guardada;
+    try {
+      guardada = await almacen.leer();
+    } catch (_) {
+      return; // Almacén ilegible: se vuelve a iniciar sesión.
+    }
     if (guardada == null) return;
     try {
       final s = Sesion.fromJson(Map<String, dynamic>.from(jsonDecode(guardada) as Map));
-      if (s.token.isNotEmpty && !s.vencida()) _sesion = s;
+      if (s.token.isNotEmpty && !s.vencida()) {
+        _sesion = s;
+        notifyListeners();
+      }
     } catch (_) {
       // Dato guardado ilegible: se vuelve a iniciar sesión.
     }
@@ -59,7 +73,7 @@ class AppStateProvider extends ChangeNotifier {
       throw ApiException(403, 'Esta app es solo para huéspedes. Usa la web para administrar.');
     }
     _sesion = s;
-    await prefs.setString(_claveSesion, jsonEncode(s.toJson()));
+    await almacen.guardar(jsonEncode(s.toJson()));
     notifyListeners();
   }
 
@@ -70,6 +84,7 @@ class AppStateProvider extends ChangeNotifier {
     cargandoReservas = false;
     _versionReservas++;
     _cancelaciones.clear();
+    await almacen.borrar();
     await prefs.remove(_claveSesion);
     notifyListeners();
   }

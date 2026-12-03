@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_flutter/main.dart';
 import 'package:mobile_flutter/providers/app_state_provider.dart';
+import 'package:mobile_flutter/services/almacen_sesion.dart';
 import 'package:mobile_flutter/services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,6 +27,7 @@ Future<AppStateProvider> montar(
   final estado = AppStateProvider(
     api: ApiService(huella: 'h', cliente: MockClient(responder)),
     prefs: await SharedPreferences.getInstance(),
+    almacen: AlmacenSesionMemoria(),
   );
   await tester.pumpWidget(PosadaApp(estado: estado));
   return estado;
