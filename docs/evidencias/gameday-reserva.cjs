@@ -6,7 +6,8 @@
  *   BASE_URL=http://localhost:3000 node scripts/gameday-reserva.cjs
  *
  * Solo para el entorno LOCAL del compose de microservicios (valores por defecto del compose).
- * Obtiene la unidad y la cuenta de servicio desde el contenedor posada_reto2_db con `docker exec`.
+ * Obtiene la unidad y la cuenta de servicio desde el contenedor de Postgres del compose de microservicios
+ * (por defecto reto2_gameday-postgres-1; se cambia con BD_CONTENEDOR si tu carpeta se llama distinto).
  */
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -14,8 +15,9 @@ const jwt = require(path.join(process.cwd(), 'node_modules', 'jsonwebtoken'));
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080';
 const SECRET = process.env.JWT_SECRET || 'clave-local-solo-para-desarrollo-32-caracteres-min';
+const CONTENEDOR = process.env.BD_CONTENEDOR || 'reto2_gameday-postgres-1';
 const sql = (q) =>
-  execFileSync('docker', ['exec', 'posada_reto2_db', 'psql', '-U', 'postgres', '-d', 'posada_reto2', '-tA', '-F', '|', '-c', q], { encoding: 'utf8' }).trim();
+  execFileSync('docker', ['exec', CONTENEDOR, 'psql', '-U', 'postgres', '-d', 'posada_reto2', '-tA', '-F', '|', '-c', q], { encoding: 'utf8' }).trim();
 const sumaFecha = (n) => new Date(Date.now() - 5 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
 
 async function http(method, ruta, { token, body, headers = {} } = {}) {

@@ -11,6 +11,8 @@ docker compose -f docker-compose.microservicios.yml ps      # todos "running"/"h
 
 Gateway: `http://localhost:8080` · RabbitMQ: `http://localhost:15672` (guest/guest) · BD: contenedor `posada_reto2_db`.
 
+> **Corrección (2026-12-02):** el compose de microservicios tiene su **propio** Postgres, con nombre `<carpeta>-postgres-1` (p. ej. `reto2_gameday-postgres-1`). El contenedor `posada_reto2_db` de abajo es el del compose de desarrollo y **no** es el que usan los 4 servicios. En los comandos de este guion, cambia `posada_reto2_db` por el contenedor de Postgres del compose de microservicios (ver `docker compose -f docker-compose.microservicios.yml ps`).
+
 Si algún comando no coincide con tu entorno (nombre de contenedor, puerto), anótalo en la tabla de resultados en vez de ajustarlo en silencio.
 
 ---
