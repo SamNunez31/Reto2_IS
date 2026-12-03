@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_state_provider.dart';
 
+/// El espacio entre "US$" y la cifra no se parte en dos líneas.
 String usd(double? valor) =>
-    valor == null ? 'Precio no disponible' : 'US\$ ${valor.toStringAsFixed(2)}';
+    valor == null ? 'Precio no disponible' : 'US\$\u00A0${valor.toStringAsFixed(2)}';
 
 String fecha(DateTime? d) => d == null ? '—' : DateFormat('dd/MM/yyyy').format(d);
 

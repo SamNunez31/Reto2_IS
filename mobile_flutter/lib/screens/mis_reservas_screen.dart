@@ -85,7 +85,7 @@ class _MisReservasScreenState extends State<MisReservasScreen> {
               fila(
                 'Penalidad$porcentaje',
                 l.penalidad == null ? 'No informada' : usd(l.penalidad),
-                color: esquema.error,
+                color: (l.penalidad ?? 0) > 0 ? esquema.error : null,
               ),
               fila(
                 'Reembolso',
@@ -218,78 +218,83 @@ class _Boleto extends StatelessWidget {
           ],
         );
 
-    return Opacity(
-      opacity: r.anulada ? 0.75 : 1,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (r.estado != null || pagoPendiente) ...[
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  if (r.estado != null)
-                    SelloEstado(texto: textoDeEstado(r.estado!), tono: tonoDeEstado(r.estado)),
-                  if (pagoPendiente)
-                    const SelloEstado(texto: 'Pago pendiente', tono: TonoSello.pendiente),
-                ]),
-                const SizedBox(height: 10),
-              ],
-              Text(r.nombre, style: texto.titleLarge),
-              const SizedBox(height: 14),
-              Row(children: [
-                Expanded(child: fechaGrande('Entrada', r.entrada)),
-                Icon(Icons.arrow_forward, color: esquema.onSurfaceVariant),
-                const SizedBox(width: 16),
-                Expanded(child: fechaGrande('Salida', r.salida)),
+    // Una reserva anulada se marca con su sello, un fondo más plano y el
+    // título apagado; los textos conservan su contraste.
+    return Card(
+      color: r.anulada ? esquema.surface : null,
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (r.estado != null || pagoPendiente) ...[
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (r.estado != null)
+                  SelloEstado(texto: textoDeEstado(r.estado!), tono: tonoDeEstado(r.estado)),
+                if (pagoPendiente)
+                  const SelloEstado(texto: 'Pago pendiente', tono: TonoSello.pendiente),
               ]),
+              const SizedBox(height: 10),
+            ],
+            Text(
+              r.nombre,
+              style: r.anulada
+                  ? texto.titleLarge?.copyWith(color: esquema.onSurfaceVariant)
+                  : texto.titleLarge,
+            ),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: fechaGrande('Entrada', r.entrada)),
+              Icon(Icons.arrow_forward, color: esquema.onSurfaceVariant),
+              const SizedBox(width: 16),
+              Expanded(child: fechaGrande('Salida', r.salida)),
             ]),
-          ),
-          const Perforacion(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (r.codigo != null)
-                      Text(
-                        r.codigo!,
-                        style: texto.titleSmall?.copyWith(
-                          fontFamily: 'monospace',
-                          letterSpacing: 1,
-                        ),
+          ]),
+        ),
+        const Perforacion(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (r.codigo != null)
+                    Text(
+                      r.codigo!,
+                      style: texto.titleSmall?.copyWith(
+                        fontFamily: 'monospace',
+                        letterSpacing: 1,
                       ),
-                    if (pago.isNotEmpty) Text('Pago: $pago', style: apagado),
-                  ]),
-                ),
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text('Total', style: apagado),
-                  Text(usd(r.total), style: texto.titleLarge?.copyWith(color: esquema.primary)),
+                    ),
+                  if (pago.isNotEmpty) Text('Pago: $pago', style: apagado),
                 ]),
+              ),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('Total', style: apagado),
+                Text(usd(r.total), style: texto.titleLarge?.copyWith(color: esquema.primary)),
               ]),
-              if (verVoucher != null || mostrarCancelar) ...[
-                const SizedBox(height: 8),
-                Row(children: [
-                  if (verVoucher != null)
-                    FilledButton.tonalIcon(
-                      onPressed: verVoucher,
-                      icon: const Icon(Icons.qr_code_2),
-                      label: const Text('Voucher'),
-                    ),
-                  const Spacer(),
-                  if (mostrarCancelar)
-                    TextButton(
-                      onPressed: cancelar,
-                      style: TextButton.styleFrom(foregroundColor: esquema.error),
-                      child: Text(cancelando ? 'Cancelando…' : 'Cancelar'),
-                    ),
-                ]),
-              ],
             ]),
-          ),
-        ]),
-      ),
+            if (verVoucher != null || mostrarCancelar) ...[
+              const SizedBox(height: 8),
+              Row(children: [
+                if (verVoucher != null)
+                  FilledButton.tonalIcon(
+                    onPressed: verVoucher,
+                    icon: const Icon(Icons.qr_code_2),
+                    label: const Text('Voucher'),
+                  ),
+                const Spacer(),
+                if (mostrarCancelar)
+                  TextButton(
+                    onPressed: cancelar,
+                    style: TextButton.styleFrom(foregroundColor: esquema.error),
+                    child: Text(cancelando ? 'Cancelando…' : 'Cancelar'),
+                  ),
+              ]),
+            ],
+          ]),
+        ),
+      ]),
     );
   }
 }

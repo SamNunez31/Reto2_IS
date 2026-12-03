@@ -58,10 +58,11 @@ const _esquemaClaro = ColorScheme(
   onTertiary: Color(0xFFFFFFFF),
   tertiaryContainer: Color(0xFFF7DFA8),
   onTertiaryContainer: Color(0xFF2E1F00),
-  error: Color(0xFFB3261E),
+  // Carmín: se distingue de la terracota de acción.
+  error: Color(0xFFA3123A),
   onError: Color(0xFFFFFFFF),
-  errorContainer: Color(0xFFF9DEDC),
-  onErrorContainer: Color(0xFF410E0B),
+  errorContainer: Color(0xFFFFD9DE),
+  onErrorContainer: Color(0xFF3F0014),
   surface: Color(0xFFFBF6EE), // crema
   onSurface: Color(0xFF2B1D14), // café
   onSurfaceVariant: Color(0xFF5E4A3B),
@@ -94,10 +95,10 @@ const _esquemaOscuro = ColorScheme(
   onTertiary: Color(0xFF3F2C00),
   tertiaryContainer: Color(0xFF5C3F00),
   onTertiaryContainer: Color(0xFFFFE0A0),
-  error: Color(0xFFFFB4AB),
-  onError: Color(0xFF690005),
-  errorContainer: Color(0xFF93000A),
-  onErrorContainer: Color(0xFFFFDAD6),
+  error: Color(0xFFFFB2BE),
+  onError: Color(0xFF5C0020),
+  errorContainer: Color(0xFF8C0A2E),
+  onErrorContainer: Color(0xFFFFD9DE),
   surface: Color(0xFF1C1410), // café profundo
   onSurface: Color(0xFFF2E6DA),
   onSurfaceVariant: Color(0xFFD2BFAE),
@@ -236,6 +237,8 @@ ThemeData _tema(ColorScheme c, PosadaColores marca) {
       headerBackgroundColor: c.primaryContainer,
       headerForegroundColor: c.onPrimaryContainer,
       headerHeadlineStyle: tipos.headlineSmall,
+      rangePickerHeaderHeadlineStyle: tipos.titleMedium,
+      rangePickerHeaderForegroundColor: c.onSurface,
       rangeSelectionBackgroundColor: c.primaryContainer,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(

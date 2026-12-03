@@ -372,10 +372,13 @@ class _DetalleScreenState extends State<DetalleScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            SelloEstado(
-              texto: estado,
-              tono: estado == 'Sin cupo' ? TonoSello.anulada : TonoSello.neutro,
-            ),
+            if (estado == 'Sin cupo')
+              SelloEstado(texto: estado, tono: TonoSello.anulada)
+            else ...[
+              Icon(Icons.event_outlined, size: 18, color: esquema.onSurfaceVariant),
+              const SizedBox(width: 4),
+              Text(estado, style: texto.bodySmall?.copyWith(color: esquema.onSurfaceVariant)),
+            ],
           ],
         ),
       ),

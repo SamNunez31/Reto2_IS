@@ -186,13 +186,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Flexible(
-                              child: Text(
-                                _registro ? '¿Ya tienes cuenta?' : '¿Primera vez aquí?',
-                                style: texto.bodyMedium
-                                    ?.copyWith(color: esquema.onSurfaceVariant),
+                            if (!_registro)
+                              Flexible(
+                                child: Text(
+                                  '¿Primera vez aquí?',
+                                  style: texto.bodyMedium
+                                      ?.copyWith(color: esquema.onSurfaceVariant),
+                                ),
                               ),
-                            ),
                             TextButton(
                               onPressed: _enviando
                                   ? null

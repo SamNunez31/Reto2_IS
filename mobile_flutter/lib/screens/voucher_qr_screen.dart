@@ -18,7 +18,7 @@ class VoucherQrScreen extends StatelessWidget {
     final esquema = Theme.of(context).colorScheme;
     final texto = Theme.of(context).textTheme;
     final codigo = reserva.codigo;
-    final pagoPendiente = pagoEnEfectivo || reserva.estadoPago == 'PENDIENTE';
+    final pagoPendiente = pagoEnEfectivo || reserva.estadoPago?.toUpperCase() == 'PENDIENTE';
     final apagado = texto.bodyMedium?.copyWith(color: esquema.onSurfaceVariant);
 
     Widget fechaGrande(String etiqueta, DateTime? dia, CrossAxisAlignment alineacion) => Column(
