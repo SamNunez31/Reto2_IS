@@ -103,3 +103,9 @@ Decisiones ya tomadas al inicio del Reto 3.
 - **Decisión:** el cupo de cada noche sale de `fn_cupo_unidad(unidad, noche, noche + 1)`. La regla vive solo en la base de datos.
 - **Revisión de `integracion/` y `stock-grpc/`:** fuera de ese cálculo no hay reglas de negocio (precios, tarifas, estados); solo traducen y reintentan. Por eso no se crea un tipo canónico nuevo: `aMensajeStock` ya es el adaptador puro del cupo.
 - **Verificado:** prueba unitaria (la consulta delega en `fn_cupo_unidad`). **No verificado con BD real:** falta reservar, hacer check-out anticipado y comparar el stock enviado con el catálogo (anotado en `docs/PENDIENTES_RETO3.md`).
+
+## D-12. Tasa municipal en 0 en la cotización v2
+
+- **Contexto:** el contrato v2 menciona una tasa municipal de USD 2,00 y el código calcula 0.
+- **Decisión (de Sam):** se mantiene en 0. Según Sam, Booking ya aplica la tasa municipal por su lado, por lo que cobrarla aquí la duplicaría.
+- **No verificado:** esta afirmación sobre Booking viene de Sam; no se comprobó contra el contrato de Booking ni contra el docente. Si el docente indica lo contrario, es un cambio de cálculo y debe revisarse antes de cambiarlo.

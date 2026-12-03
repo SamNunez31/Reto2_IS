@@ -1,0 +1,3 @@
+# Los scripts de shell deben quedar con saltos de línea LF aunque el checkout sea en Windows (autocrlf).
+# Con CRLF el contenedor falla con "exec ...: no such file or directory" (visto en el gateway, 2026-12-02).
+*.sh text eol=lf
