@@ -75,7 +75,16 @@ flowchart LR
 
 **Límites honestos:** el breaker es por proceso, no global (D-04); no hay orden garantizado entre eventos de una misma reserva (D-05); no hay trazas con spans (OpenTelemetry), solo logs, `X-Correlation-Id` y métricas Prometheus.
 
-**Valores sin calibrar.** Los parámetros del breaker son una propuesta inicial; se ajustan con la medición `docs/evidencias/pendiente-04-medicion.md`. **PENDIENTE (Sam):** ejecutar la medición antes/después y anotar aquí los resultados.
+**Medición del breaker (2026-12-02, una corrida, 6 órdenes de 2 noches, Booking simulado con 503).** Evidencia: `evidencias/antes-04-breaker.md` (commit `56c4ae3`) y `evidencias/despues-04-breaker.md` (commit `fb2c782`).
+
+| | Sin breaker | Con breaker |
+|---|---|---|
+| Peticiones a Booking caído | 108 (18,0 por orden) | 14 (2,3 por orden) |
+| Aperturas del breaker registradas | 0 | 3 |
+| Órdenes en `q.posada.stock.dlq` | 6 | 6 |
+| Peticiones tras volver Booking a 200 | 2 | 2 |
+
+Lectura: el tráfico hacia Booking caído bajó un 87 %. La hipótesis previa (hasta 36 por orden) no se cumplió: sin breaker se midieron 18. El breaker no evita que las 6 órdenes terminen en la DLQ; eso se resuelve con el reproceso (sección 4). Es una sola corrida, sin medir variación. El log del «después» muestra 3 aperturas y 3 semiabiertos pero un solo cierre; no se ha investigado la causa.
 
 ## 4. Alerta de DLQ: qué emite el código y qué falta
 
