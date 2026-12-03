@@ -22,10 +22,8 @@ Contexto de cada pregunta en [`RETO3_AUDITORIA.md`](RETO3_AUDITORIA.md).
 
 ## Versión corta a enviar (2026-12-02)
 
-Solo preguntas que afectan que el sistema funcione como se pide. Se descartan las demás (decididas en `DECISIONES.md`). La tasa municipal (pregunta 5 original) ya no se pregunta: ver D-12.
+Solo preguntas que afectan que el sistema funcione como se pide. Decididas por Sam y ya no se preguntan: tasa municipal en 0 (D-12); la app Flutter sí entra en la nota; se permiten cambios aditivos siempre que no rompan lo que funciona; el backend se rige por el material de las semanas (RDA3) y los requisitos del Reto 3.
 
 1. ¿Cuál es la rúbrica completa del Reto 3 (criterios, pesos y evidencias)?
 2. ¿Se acepta ingress external con `SERVICE_API_KEY` en cada servicio, o debe ser internal detrás del gateway?
 3. Para la DLQ, ¿se exige una alerta real (Azure Monitor) o basta endpoint de reproceso con RBAC, métrica, log de alerta y procedimiento documentado?
-4. ¿La app Flutter forma parte de la evaluación y qué endpoints debe consumir?
-5. Con el backend congelado, ¿se permiten cambios aditivos (campos o endpoints nuevos)?
