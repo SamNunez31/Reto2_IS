@@ -19,3 +19,13 @@ Contexto de cada pregunta en [`RETO3_AUDITORIA.md`](RETO3_AUDITORIA.md).
 ## Hallazgo de moneda en tarifas (2026-11-30)
 
 12. `GET /api/v2/alojamientos/{id}/habitaciones` devuelve `precioBaseNoche` sin moneda y el contrato no declara `currency`. Mantenemos el JSON por defecto igual al contrato y solo declaramos USD en las variantes JSON-LD/HAL. ¿Debe el contrato incluir la moneda por tarifa?
+
+## Versión corta a enviar (2026-12-02)
+
+Solo preguntas que afectan que el sistema funcione como se pide. Se descartan las demás (decididas en `DECISIONES.md`). La tasa municipal (pregunta 5 original) ya no se pregunta: ver D-12.
+
+1. ¿Cuál es la rúbrica completa del Reto 3 (criterios, pesos y evidencias)?
+2. ¿Se acepta ingress external con `SERVICE_API_KEY` en cada servicio, o debe ser internal detrás del gateway?
+3. Para la DLQ, ¿se exige una alerta real (Azure Monitor) o basta endpoint de reproceso con RBAC, métrica, log de alerta y procedimiento documentado?
+4. ¿La app Flutter forma parte de la evaluación y qué endpoints debe consumir?
+5. Con el backend congelado, ¿se permiten cambios aditivos (campos o endpoints nuevos)?
