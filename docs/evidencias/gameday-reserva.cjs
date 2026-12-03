@@ -1,6 +1,6 @@
 /**
  * Game day: crea UNA reserva por el gateway local y muestra hora, código BK y estado HTTP.
- * Se ejecuta desde la carpeta backend/ de la rama que corre en Docker (necesita node_modules).
+ * Debe estar en backend/scripts/ (busca jsonwebtoken en backend/node_modules, relativo al propio script).
  *
  *   node scripts/gameday-reserva.cjs            (gateway por defecto: http://localhost:8080)
  *   BASE_URL=http://localhost:3000 node scripts/gameday-reserva.cjs
@@ -11,7 +11,7 @@
  */
 const path = require('path');
 const { execFileSync } = require('child_process');
-const jwt = require(path.join(process.cwd(), 'node_modules', 'jsonwebtoken'));
+const jwt = require(path.join(__dirname, '..', 'node_modules', 'jsonwebtoken'));
 
 const BASE = process.env.BASE_URL || 'http://localhost:8080';
 const SECRET = process.env.JWT_SECRET || 'clave-local-solo-para-desarrollo-32-caracteres-min';
