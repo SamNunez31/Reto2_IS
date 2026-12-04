@@ -119,7 +119,7 @@ export class AppComponent {
       mensaje: '¿Seguro que quieres cerrar sesión?',
       confirmar: 'Cerrar sesión',
       cancelar: 'Cancelar',
-      tono: 'peligro',
+      tono: 'normal',
     });
     if (si) this.auth.logout();
   }
