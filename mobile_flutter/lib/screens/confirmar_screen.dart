@@ -9,6 +9,7 @@ import '../services/intentos.dart';
 import '../tema/tema_posada.dart';
 import '../tema/widgets_posada.dart';
 import '../utils/tarjeta.dart';
+import '../utils/validadores.dart';
 import 'comunes.dart';
 import 'voucher_qr_screen.dart';
 
@@ -169,15 +170,17 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
     }
   }
 
+  // Reglas de DatosClienteDto (lib/utils/validadores.dart), avisadas mientras se escribe.
   Widget _campo(String etiqueta, TextEditingController control, IconData icono,
-          {TextInputType? teclado}) =>
+          {required String? Function(String?) validar, TextInputType? teclado}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: TextFormField(
           controller: control,
           enabled: !_enviando,
           keyboardType: teclado,
-          validator: (v) => (v ?? '').trim().isEmpty ? 'Campo obligatorio' : null,
+          validator: validar,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           decoration: InputDecoration(labelText: etiqueta, prefixIcon: Icon(icono)),
         ),
       );
@@ -268,10 +271,12 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
                     BloquePolitica(nombre: politica.nombre, descripcion: politica.descripcion),
                   ],
                   const Seccion('Datos del huésped', icono: Icons.person_outline),
-                  _campo('Nombres', _nombres, Icons.badge_outlined),
-                  _campo('Apellidos', _apellidos, Icons.badge_outlined),
+                  _campo('Nombres', _nombres, Icons.badge_outlined,
+                      validar: validarNombreHuesped),
+                  _campo('Apellidos', _apellidos, Icons.badge_outlined,
+                      validar: validarNombreHuesped),
                   _campo('Correo', _correo, Icons.mail_outline,
-                      teclado: TextInputType.emailAddress),
+                      validar: validarCorreo, teclado: TextInputType.emailAddress),
                   const Seccion('Forma de pago', icono: Icons.account_balance_wallet_outlined),
                   SegmentedButton<bool>(
                     segments: const [

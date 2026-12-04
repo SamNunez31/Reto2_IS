@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/app_state_provider.dart';
 import '../services/api_service.dart';
 import '../tema/widgets_posada.dart';
+import '../utils/validadores.dart';
 
 /// Inicio de sesión y registro de huéspedes.
 class LoginScreen extends StatefulWidget {
@@ -60,12 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // Mismas reglas que el backend; él tiene la última palabra.
-  String? _validarCorreo(String? v) =>
-      RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim())
-          ? null
-          : 'Escribe un correo válido';
-
+  // Mismas reglas que el backend (lib/utils/validadores.dart); él tiene la última palabra.
   String? _validarClave(String? v) {
     final clave = v ?? '';
     if (!_registro) return clave.isEmpty ? 'Escribe tu contraseña' : null;
@@ -73,9 +69,6 @@ class _LoginScreenState extends State<LoginScreen> {
         ? null
         : 'Mínimo 8, con mayúscula, minúscula y número';
   }
-
-  String? _validarNombre(String? v) =>
-      (v ?? '').trim().length < 2 ? 'Mínimo 2 letras' : null;
 
   Widget _campo(
     String etiqueta,
@@ -93,6 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
           key: key,
           controller: control,
           validator: validar,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           keyboardType: teclado,
           obscureText: oculto,
           enabled: !_enviando,
@@ -100,6 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
             labelText: etiqueta,
             prefixIcon: Icon(icono),
             suffixIcon: sufijo,
+            errorMaxLines: 3,
           ),
         ),
       );
@@ -142,14 +137,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 24),
                         if (_registro) ...[
                           _campo('Nombres', _nombres,
-                              icono: Icons.person_outline, validar: _validarNombre),
+                              icono: Icons.person_outline, validar: validarNombrePersona),
                           _campo('Apellidos', _apellidos,
-                              icono: Icons.badge_outlined, validar: _validarNombre),
+                              icono: Icons.badge_outlined, validar: validarNombrePersona),
                         ],
                         _campo('Correo', _correo,
                             key: const Key('correo'),
                             icono: Icons.mail_outline,
-                            validar: _validarCorreo,
+                            validar: validarCorreo,
                             teclado: TextInputType.emailAddress),
                         _campo(
                           'Contraseña',
@@ -168,7 +163,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         if (_registro)
                           _campo('Teléfono (opcional)', _telefono,
-                              icono: Icons.phone_outlined, teclado: TextInputType.phone),
+                              icono: Icons.phone_outlined,
+                              teclado: TextInputType.phone,
+                              validar: validarTelefono),
                         if (_error != null)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 16),

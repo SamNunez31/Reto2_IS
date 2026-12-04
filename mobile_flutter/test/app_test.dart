@@ -168,4 +168,38 @@ void main() {
     expect(find.text('Escribe un correo válido'), findsOneWidget);
     await desmontar(tester);
   });
+
+  testWidgets('el registro avisa mientras se escribe, con las reglas del backend', (tester) async {
+    await montar(tester, (r) async => catalogo(['Uno']));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ingresar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear una cuenta'));
+    await tester.pumpAndSettle();
+
+    Finder campo(String etiqueta) => find.widgetWithText(TextFormField, etiqueta);
+    const mensajeTelefono =
+        'Ingresa un teléfono de Ecuador: celular 09XXXXXXXX o fijo 02XXXXXXX (también con +593)';
+
+    await tester.enterText(campo('Nombres'), 'Juan2');
+    await tester.ensureVisible(campo('Teléfono (opcional)'));
+    await tester.enterText(campo('Teléfono (opcional)'), '12345');
+    await tester.pump();
+    expect(find.text('No puede tener números'), findsOneWidget);
+    expect(find.text(mensajeTelefono), findsOneWidget);
+    // Lo que no se ha tocado todavía no muestra error.
+    expect(find.text('Escribe un correo válido'), findsNothing);
+
+    await tester.enterText(campo('Nombres'), 'Juan');
+    await tester.enterText(campo('Teléfono (opcional)'), '099 123 4567');
+    await tester.pump();
+    expect(find.text('No puede tener números'), findsNothing);
+    expect(find.text(mensajeTelefono), findsNothing);
+
+    // Borrar el teléfono no es error: es opcional.
+    await tester.enterText(campo('Teléfono (opcional)'), '');
+    await tester.pump();
+    expect(find.text(mensajeTelefono), findsNothing);
+    await desmontar(tester);
+  });
 }
