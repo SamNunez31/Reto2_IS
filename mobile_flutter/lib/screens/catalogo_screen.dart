@@ -166,6 +166,28 @@ class _Cuenta extends StatelessWidget {
 
   final AppStateProvider estado;
 
+  /// Pide confirmación antes de cerrar la sesión; tono normal, con los colores del tema.
+  Future<void> _confirmarSalida(BuildContext context) async {
+    final salir = await showDialog<bool>(
+      context: context,
+      builder: (dialogo) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text('Para ver tus reservas tendrás que ingresar de nuevo.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogo, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogo, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (salir ?? false) await estado.cerrarSesion();
+  }
+
   @override
   Widget build(BuildContext context) {
     final sesion = estado.sesion;
@@ -181,7 +203,7 @@ class _Cuenta extends StatelessWidget {
     final inicial = base.isEmpty ? null : base[0].toUpperCase();
     return PopupMenuButton<String>(
       tooltip: 'Mi cuenta',
-      onSelected: (_) => estado.cerrarSesion(),
+      onSelected: (_) => _confirmarSalida(context),
       icon: CircleAvatar(
         radius: 16,
         backgroundColor: esquema.primaryContainer,

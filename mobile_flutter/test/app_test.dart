@@ -126,10 +126,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(estado.sesion?.email, 'a@b.ec');
     expect(find.text('Uno'), findsOneWidget);
+
+    // Cerrar sesión pide confirmación; Cancelar deja la sesión como estaba.
     await tester.tap(find.byTooltip('Mi cuenta'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cerrar sesión'));
     await tester.pumpAndSettle();
+    expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+    expect(estado.sesion, isNotNull);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cerrar sesión?'), findsNothing);
+    expect(estado.sesion?.email, 'a@b.ec');
+
+    // Confirmar la cierra.
+    await tester.tap(find.byTooltip('Mi cuenta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cerrar sesión?'), findsNothing);
     expect(estado.sesion, isNull);
     await desmontar(tester);
   });
