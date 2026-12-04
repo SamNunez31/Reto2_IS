@@ -64,6 +64,20 @@ void main() {
     expect(s.cuerpos[0]['payment_reference'], matches(r'^PAY-[A-Z0-9]{6,}$'));
   });
 
+  test('tarjeta: envía la referencia que elige la pantalla; efectivo no lleva referencia',
+      () async {
+    final s = Servidor([creada, creada]);
+    final i = s.intento();
+    await i.prepararPreview('t');
+    await i.confirmar(
+        token: 't', efectivo: false, cliente: {'first_name': 'Ana'}, referencia: 'PAY-DECLINEDAB12');
+    expect(s.cuerpos[0]['payment_reference'], 'PAY-DECLINEDAB12');
+    expect(s.cuerpos[0]['payment_method'], 'CARD');
+    await i.confirmar(token: 't', efectivo: true, cliente: {'first_name': 'Ana'});
+    expect(s.cuerpos[1].containsKey('payment_reference'), isFalse);
+    expect(s.cuerpos[1]['payment_method'], 'CASH');
+  });
+
   for (final code in ['PRICE_CHANGED', 'ROOM_NO_LONGER_AVAILABLE']) {
     test('409 $code: preview nuevo y clave nueva', () async {
       final s = Servidor([problema(409, code, {'retry-after': '1'}), creada]);

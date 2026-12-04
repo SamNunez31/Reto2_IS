@@ -52,20 +52,24 @@ class IntentoReserva {
   }
 
   /// Un segundo toque mientras se envía recibe la misma petición.
+  /// [referencia]: la PAY-… que eligió la pantalla según la tarjeta (simulada);
+  /// si no llega, se genera una aprobada como hasta ahora.
   Future<ReservaItem> confirmar({
     required String token,
     required bool efectivo,
     required Map<String, dynamic> cliente,
+    String? referencia,
   }) =>
-      _enCurso ??= _enviar(token, efectivo, cliente).whenComplete(() {
+      _enCurso ??= _enviar(token, efectivo, cliente, referencia).whenComplete(() {
         _enCurso = null;
       });
 
-  Future<ReservaItem> _enviar(String token, bool efectivo, Map<String, dynamic> cliente) async {
+  Future<ReservaItem> _enviar(
+      String token, bool efectivo, Map<String, dynamic> cliente, String? referencia) async {
     final cuerpo = {
       'order_preview_id': preview!.id,
       'payment_method': efectivo ? 'CASH' : 'CARD',
-      if (!efectivo) 'payment_reference': _referencia ??= _nuevaReferencia(),
+      if (!efectivo) 'payment_reference': referencia ?? (_referencia ??= _nuevaReferencia()),
       'customer_details': cliente,
     };
     final firma = jsonEncode(cuerpo);

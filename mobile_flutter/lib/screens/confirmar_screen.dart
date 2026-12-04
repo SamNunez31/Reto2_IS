@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,11 +6,15 @@ import '../models/alojamiento.dart';
 import '../providers/app_state_provider.dart';
 import '../services/api_service.dart';
 import '../services/intentos.dart';
+import '../tema/tema_posada.dart';
 import '../tema/widgets_posada.dart';
+import '../utils/tarjeta.dart';
 import 'comunes.dart';
 import 'voucher_qr_screen.dart';
 
-/// Preview al abrir; "Confirmar" hace un único POST /orders/create.
+/// Preview al abrir; "Confirmar" (o "Pagar") hace un único POST /orders/create.
+/// Con tarjeta, los datos solo se validan aquí y nunca salen de la pantalla:
+/// al backend viaja solo la referencia PAY-…, como en la web.
 class ConfirmarScreen extends StatefulWidget {
   const ConfirmarScreen({
     super.key,
@@ -47,6 +52,15 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
   late final _apellidos = TextEditingController(text: _estado.sesion?.apellidos);
   late final _correo = TextEditingController(text: _estado.sesion?.email);
 
+  // Tarjeta (simulada): solo vive en estos controles, en memoria.
+  final _numero = TextEditingController();
+  final _titular = TextEditingController();
+  final _caducidad = TextEditingController();
+  final _cvv = TextEditingController();
+  String? _referencia; // estable entre reintentos con la misma tarjeta
+  ResultadoPrueba? _resultadoReferencia;
+  int _rechazos = 0; // tras un rechazo el CVV vuelve a empezar, sin error a la vista
+
   bool _efectivo = false;
   bool _cotizando = false;
   bool _enviando = false;
@@ -63,6 +77,10 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
     _nombres.dispose();
     _apellidos.dispose();
     _correo.dispose();
+    _numero.dispose();
+    _titular.dispose();
+    _caducidad.dispose();
+    _cvv.dispose();
     super.dispose();
   }
 
@@ -89,13 +107,28 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
     }
   }
 
+  void _limpiarTarjeta() {
+    for (final c in [_numero, _titular, _caducidad, _cvv]) {
+      c.clear();
+    }
+  }
+
   Future<void> _confirmar() async {
     if (_enviando || !_formulario.currentState!.validate()) return;
     setState(() {
       _enviando = true;
       _error = null;
     });
+    // Tarjeta: el resultado simulado decide la referencia (PAY-… o PAY-DECLINED…).
+    final resultado = _efectivo ? null : resultadoSimulado(_numero.text);
+    if (resultado != null && resultado != _resultadoReferencia) {
+      _referencia = referenciaPago(resultado);
+      _resultadoReferencia = resultado;
+    }
     try {
+      if (resultado != null) {
+        await Future<void>.delayed(const Duration(milliseconds: 1500)); // "procesando", como la web
+      }
       final reserva = await _intento.confirmar(
         token: _estado.token,
         efectivo: _efectivo,
@@ -104,7 +137,9 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
           'last_name': _apellidos.text.trim(),
           'email': _correo.text.trim(),
         },
+        referencia: _efectivo ? null : _referencia,
       );
+      _limpiarTarjeta();
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
         context,
@@ -115,7 +150,15 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
     } catch (e) {
       await _manejar(e);
       if (!mounted) return;
+      if (resultado != null && e is ApiException && e.code == 'PAYMENT_NOT_AUTHORIZED') {
+        // Pago rechazado: se conserva todo menos el código de seguridad.
+        _cvv.clear();
+        _rechazos++;
+        setState(() => _error = mensajeRechazo(
+            resultado == ResultadoPrueba.aprobada ? ResultadoPrueba.rechazada : resultado));
+      }
       if (_intento.preview == null) {
+        _referencia = _resultadoReferencia = null; // 4xx definitivo: referencia nueva
         // 4xx definitivo: preview nuevo (y clave nueva) antes de volver a confirmar.
         await _cotizar(conservarError: true);
       } else if (conservarClave(e) && (e is! ApiException || e.status >= 500)) {
@@ -235,7 +278,7 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
                       ButtonSegment(
                         value: false,
                         icon: Icon(Icons.credit_card),
-                        label: Text('Tarjeta (simulada)'),
+                        label: Text('Tarjeta'),
                       ),
                       ButtonSegment(
                         value: true,
@@ -244,22 +287,35 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
                       ),
                     ],
                     selected: {_efectivo},
-                    onSelectionChanged:
-                        _enviando ? null : (s) => setState(() => _efectivo = s.first),
+                    // Como en la web: al cambiar de método se borra el aviso anterior.
+                    onSelectionChanged: _enviando
+                        ? null
+                        : (s) => setState(() {
+                              _efectivo = s.first;
+                              _error = null;
+                            }),
                   ),
-                  const SizedBox(height: 10),
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(Icons.info_outline, size: 18, color: esquema.onSurfaceVariant),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _efectivo
-                            ? 'Pagas al llegar: la reserva queda con pago pendiente.'
-                            : 'Pago simulado: no se piden datos de tarjeta.',
-                        style: texto.bodyMedium?.copyWith(color: esquema.onSurfaceVariant),
+                  const SizedBox(height: 16),
+                  if (_efectivo)
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(Icons.info_outline, size: 18, color: esquema.onSurfaceVariant),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Pagas al llegar: la reserva queda con pago pendiente.',
+                          style: texto.bodyMedium?.copyWith(color: esquema.onSurfaceVariant),
+                        ),
                       ),
+                    ])
+                  else
+                    _FormularioTarjeta(
+                      numero: _numero,
+                      titular: _titular,
+                      caducidad: _caducidad,
+                      cvv: _cvv,
+                      claveCvv: ValueKey(_rechazos),
+                      habilitado: !_enviando,
                     ),
-                  ]),
                   if (_error != null) ...[
                     const SizedBox(height: 20),
                     BloqueError(_error!),
@@ -274,6 +330,15 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
           enviando: _enviando,
           puedeConfirmar: !(_enviando || _cotizando || preview == null),
           mostrarReintentar: preview == null && !_cotizando,
+          // Con tarjeta el botón dice cuánto se paga.
+          etiqueta: _efectivo
+              ? (_enviando ? 'Confirmando…' : 'Confirmar')
+              : _enviando
+                  ? 'Procesando pago…'
+                  : preview?.total == null
+                      ? 'Pagar'
+                      : 'Pagar ${usd(preview!.total)}',
+          pagoSeguro: !_efectivo,
           confirmar: _confirmar,
           reintentar: _cotizar,
         ),
@@ -287,6 +352,8 @@ class _BarraConfirmar extends StatelessWidget {
     required this.enviando,
     required this.puedeConfirmar,
     required this.mostrarReintentar,
+    required this.etiqueta,
+    required this.pagoSeguro,
     required this.confirmar,
     required this.reintentar,
   });
@@ -294,6 +361,8 @@ class _BarraConfirmar extends StatelessWidget {
   final bool enviando;
   final bool puedeConfirmar;
   final bool mostrarReintentar;
+  final String etiqueta;
+  final bool pagoSeguro;
   final VoidCallback confirmar;
   final VoidCallback reintentar;
 
@@ -309,22 +378,308 @@ class _BarraConfirmar extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Row(children: [
-            if (mostrarReintentar) ...[
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              if (mostrarReintentar) ...[
+                Expanded(
+                  child: OutlinedButton(onPressed: reintentar, child: const Text('Reintentar')),
+                ),
+                const SizedBox(width: 12),
+              ],
               Expanded(
-                child: OutlinedButton(onPressed: reintentar, child: const Text('Reintentar')),
+                child: FilledButton(
+                  onPressed: puedeConfirmar ? confirmar : null,
+                  child: Text(etiqueta),
+                ),
               ),
-              const SizedBox(width: 12),
+            ]),
+            if (pagoSeguro) ...[
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.lock_outline, size: 14, color: esquema.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Pago seguro · tus datos de tarjeta no se guardan',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: esquema.onSurfaceVariant),
+                  ),
+                ),
+              ]),
             ],
-            Expanded(
-              child: FilledButton(
-                onPressed: puedeConfirmar ? confirmar : null,
-                child: Text(enviando ? 'Confirmando…' : 'Confirmar'),
-              ),
-            ),
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Formulario de tarjeta (pago simulado): vista previa, número, titular,
+/// caducidad y CVV con los mensajes de la web, y las tarjetas de prueba plegadas.
+/// Sin autocompletado ni sugerencias del teclado: nada de la tarjeta se guarda.
+class _FormularioTarjeta extends StatelessWidget {
+  const _FormularioTarjeta({
+    required this.numero,
+    required this.titular,
+    required this.caducidad,
+    required this.cvv,
+    required this.claveCvv,
+    required this.habilitado,
+  });
+
+  final Key claveCvv;
+  final TextEditingController numero;
+  final TextEditingController titular;
+  final TextEditingController caducidad;
+  final TextEditingController cvv;
+  final bool habilitado;
+
+  void _usarPrueba(String n) {
+    numero.text = n;
+    titular.text = 'TITULAR DE PRUEBA';
+    caducidad.text = '12/30';
+    cvv.text = '123';
+  }
+
+  InputDecoration _decoracion(String etiqueta, IconData icono, {String? ayuda}) =>
+      InputDecoration(
+        labelText: etiqueta,
+        hintText: ayuda,
+        prefixIcon: Icon(icono),
+        errorMaxLines: 3,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    final texto = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: Listenable.merge([numero, titular, caducidad]),
+      builder: (context, _) {
+        final marca = marcaDe(numero.text);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _VistaTarjeta(
+            numero: numero.text,
+            titular: titular.text,
+            caducidad: caducidad.text,
+            marca: marca,
+          ),
+          const SizedBox(height: 20),
+          TextFormField(
+            controller: numero,
+            enabled: habilitado,
+            keyboardType: TextInputType.number,
+            autocorrect: false,
+            enableSuggestions: false,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            inputFormatters: [_Formato(formatearNumero)],
+            validator: (v) => motivoNumero(v ?? ''),
+            decoration: _decoracion('Número de tarjeta', Icons.credit_card,
+                    ayuda: '1234 5678 9012 3456')
+                .copyWith(
+              suffixText: marca == Marca.otra ? null : nombreMarca[marca],
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: titular,
+            enabled: habilitado,
+            keyboardType: TextInputType.name,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            maxLength: 80,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            validator: (v) => motivoTitular(v ?? ''),
+            decoration: _decoracion('Titular', Icons.person_outline,
+                    ayuda: 'Como aparece en la tarjeta')
+                .copyWith(counterText: ''),
+          ),
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: TextFormField(
+                controller: caducidad,
+                enabled: habilitado,
+                keyboardType: TextInputType.number,
+                autocorrect: false,
+                enableSuggestions: false,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: [_Formato(formatearCaducidad)],
+                validator: (v) => motivoCaducidad(v ?? ''),
+                decoration: _decoracion('Caducidad', Icons.event_outlined, ayuda: 'MM/AA'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextFormField(
+                key: claveCvv,
+                controller: cvv,
+                enabled: habilitado,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: [
+                  _Formato((v) {
+                    final d = soloDigitos(v);
+                    final largo = largoCvv(marcaDe(numero.text));
+                    return d.length > largo ? d.substring(0, largo) : d;
+                  }),
+                ],
+                validator: (v) => motivoCvv(v ?? '', marcaDe(numero.text)),
+                decoration: _decoracion('CVV', Icons.lock_outline,
+                    ayuda: marca == Marca.amex ? '4 dígitos' : '3 dígitos'),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          // Tarjetas de prueba: plegadas, para no distraer del pago.
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              leading: Icon(Icons.science_outlined, color: esquema.onSurfaceVariant),
+              title: Text('Tarjetas de prueba', style: texto.titleSmall),
+              children: [
+                for (final t in tarjetasPrueba)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    enabled: habilitado,
+                    title: Text(t.numero, style: const TextStyle(fontFamily: 'monospace')),
+                    subtitle: Text(t.texto),
+                    trailing: const Icon(Icons.north_west),
+                    onTap: () => _usarPrueba(t.numero),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Cualquier otra tarjeta válida se aprueba. Usa una fecha futura y cualquier código.',
+                    style: texto.bodySmall?.copyWith(color: esquema.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+/// Vista previa de la tarjeta mientras se escribe. El CVV nunca se muestra.
+class _VistaTarjeta extends StatelessWidget {
+  const _VistaTarjeta({
+    required this.numero,
+    required this.titular,
+    required this.caducidad,
+    required this.marca,
+  });
+
+  final String numero;
+  final String titular;
+  final String caducidad;
+  final Marca marca;
+
+  String get _numeroVisible {
+    final d = soloDigitos(numero);
+    final grupos = marca == Marca.amex ? [4, 6, 5] : [4, 4, 4, 4];
+    final total = grupos.reduce((a, b) => a + b);
+    final base = (d + '•' * total).substring(0, total);
+    var i = 0;
+    return [
+      for (final g in grupos) base.substring(i, i += g),
+    ].join(' ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final esquema = Theme.of(context).colorScheme;
+    final texto = Theme.of(context).textTheme;
+    final sobre = esquema.onPrimary;
+    final nombre = titular.trim().toUpperCase();
+    return Semantics(
+      image: true,
+      label: 'Vista previa de tu tarjeta: ${nombre.isEmpty ? 'sin nombre' : nombre}',
+      child: ExcludeSemantics(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: AspectRatio(
+            aspectRatio: 1.6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: esquema.primary,
+                borderRadius: BorderRadius.circular(Formas.tarjeta),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Icon(Icons.memory, color: sobre.withValues(alpha: 0.85), size: 30),
+                    const Spacer(),
+                    Text(
+                      marca == Marca.otra ? '' : nombreMarca[marca]!,
+                      style: texto.titleMedium?.copyWith(color: sobre, fontWeight: FontWeight.w700),
+                    ),
+                  ]),
+                  const Spacer(),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _numeroVisible,
+                      style: texto.titleLarge?.copyWith(
+                        color: sobre,
+                        fontFamily: 'monospace',
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Titular', style: texto.labelSmall?.copyWith(color: sobre)),
+                        Text(
+                          nombre.isEmpty ? 'NOMBRE DEL TITULAR' : nombre,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: texto.titleSmall?.copyWith(color: sobre),
+                        ),
+                      ]),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text('Vence', style: texto.labelSmall?.copyWith(color: sobre)),
+                      Text(caducidad.isEmpty ? 'MM/AA' : caducidad,
+                          style: texto.titleSmall?.copyWith(color: sobre)),
+                    ]),
+                  ]),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Aplica una función de formato pura al texto y deja el cursor al final.
+class _Formato extends TextInputFormatter {
+  _Formato(this.formatear);
+
+  final String Function(String) formatear;
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue anterior, TextEditingValue nuevo) {
+    final texto = formatear(nuevo.text);
+    return TextEditingValue(
+      text: texto,
+      selection: TextSelection.collapsed(offset: texto.length),
     );
   }
 }
