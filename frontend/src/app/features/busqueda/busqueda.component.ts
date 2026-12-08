@@ -8,6 +8,7 @@ import { CriteriosBusqueda, DetalleAlojamiento } from '../../core/models/api.mod
 import { ErrorVista, leerError } from '../../core/services/api-base';
 import { CatalogoService } from '../../core/services/catalogo.service';
 import { fechaMasDias, hoyEcuador, motivoFechas } from '../../shared/fechas';
+import { claseServicio } from '../../shared/servicio-icono';
 import { aEstrellas, noches, plural, rangoCorto, textoHuespedes, textoPersonas, tituloPolitica } from '../../shared/textos';
 import { AlertaErrorComponent, EstrellasComponent } from '../../shared/ui';
 import { FiltroDirective } from '../../shared/entrada';
@@ -298,20 +299,7 @@ export class BusquedaComponent implements OnInit {
   readonly catDesborda = signal(false);
   /** Hasta cuatro comodidades de la tarjeta, cada una con su ícono (el nombre queda para lectores de pantalla y como título). */
   iconosServicios(a: DetalleAlojamiento): { nombre: string; clase: string }[] {
-    return (a.facilities ?? []).slice(0, 4).map((f) => ({ nombre: f.name, clase: BusquedaComponent.claseServicio(f.name) }));
-  }
-  private static claseServicio(nombre: string): string {
-    const n = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    if (n.includes('wi-fi') || n.includes('wifi') || n.includes('internet')) return 'sv-wifi';
-    if (n.includes('aire')) return 'sv-aire';
-    if (n.includes('agua caliente') || n.includes('ducha')) return 'sv-agua';
-    if (n.includes('lavander')) return 'sv-lavanderia';
-    if (n.includes('desayuno')) return 'sv-desayuno';
-    if (n.includes('parque') || n.includes('estacion')) return 'sv-parqueadero';
-    if (n === 'tv' || n.includes('televis') || n.includes('cable')) return 'sv-tv';
-    if (n.includes('cocina')) return 'sv-cocina';
-    if (n.includes('calefac')) return 'sv-calefaccion';
-    return 'sv-otro';
+    return (a.facilities ?? []).slice(0, 4).map((f) => ({ nombre: f.name, clase: claseServicio(f.name) }));
   }
 
   /** Recalcula si la fila de tipos tiene contenido fuera de la vista (al desplazar, al redimensionar y al cargar los tipos). */
