@@ -1,0 +1,32 @@
+name: mobile_flutter
+description: "Aplicación Móvil Cliente - Integración RDA3"
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0 # Material (reemplaza a package:flutter/material.dart, obsoleto)
+  http: ^1.2.0 # Cliente HTTP hacia la API en Azure
+  provider: ^6.1.1 # Estado reactivo
+  intl: ^0.20.3 # Formato de fechas y moneda (USD)
+  qr_flutter: ^4.1.0 # Código QR del voucher
+  uuid: ^4.3.3 # X-Correlation-Id e Idempotency-Key
+  shared_preferences: ^2.2.2 # Sesión y huella del dispositivo
+  flutter_secure_storage: ^11.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    # Fraunces variable (OFL, ver assets/fonts/OFL.txt): títulos y precios.
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Variable.ttf
